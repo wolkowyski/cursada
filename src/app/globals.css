@@ -1,1 +1,135 @@
 @import "tailwindcss";
+
+/*
+  Cursada looks like the squared notebook engineering students actually use: a white sheet with a
+  faint grid, text in ballpoint blue, the red of the notebook margin kept for what is urgent, and
+  highlighter yellow for the units an exam covers.
+*/
+@theme {
+  --color-paper: #fbfcfe;
+  --color-grid: #e3eaf3;
+  --color-ink: #1d3c8f;
+  --color-ink-dark: #152c6b;
+  --color-text: #1a1f2b;
+  --color-graphite: #545d6e;
+  --color-margin: #b8322b;
+  --color-marker: #fff07a;
+  --color-rule: #c9d4e3;
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    color: var(--color-text);
+    background-color: var(--color-paper);
+    background-image:
+      linear-gradient(var(--color-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+    font-family: var(--font-body);
+    line-height: 1.55;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  a {
+    color: var(--color-ink);
+    text-underline-offset: 0.2em;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .sheet {
+    background: var(--color-paper);
+    border: 1px solid var(--color-rule);
+    border-radius: 4px;
+    padding: 1.25rem;
+  }
+
+  .marker {
+    background: linear-gradient(transparent 12%, var(--color-marker) 12%, var(--color-marker) 88%, transparent 88%);
+    padding-inline: 0.15em;
+    box-decoration-break: clone;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    font-weight: 700;
+    background: var(--color-ink);
+    color: white;
+  }
+  .btn:hover {
+    background: var(--color-ink-dark);
+  }
+  .btn:disabled {
+    opacity: 0.6;
+  }
+
+  .btn-quiet {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    font-weight: 700;
+    color: var(--color-ink);
+    border: 2px solid var(--color-ink);
+    background: var(--color-paper);
+  }
+  .btn-quiet:hover {
+    background: var(--color-grid);
+  }
+
+  .field {
+    display: grid;
+    gap: 0.25rem;
+    font-weight: 700;
+  }
+  .field input,
+  .field select,
+  .field textarea {
+    font-weight: 400;
+    border: 1px solid var(--color-graphite);
+    border-radius: 4px;
+    padding: 0.5rem 0.625rem;
+    background: white;
+    min-height: 2.75rem;
+  }
+
+  .flag {
+    font-size: 0.8125rem;
+    color: var(--color-graphite);
+    border-bottom: 1px dashed var(--color-graphite);
+  }
+  .flag-warn {
+    font-size: 0.8125rem;
+    color: var(--color-margin);
+    font-weight: 700;
+  }
+}

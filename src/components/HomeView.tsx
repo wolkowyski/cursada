@@ -1,0 +1,47 @@
+"use client";
+
+import { useState } from "react";
+import { EXAMPLES } from "@/examples";
+import { useAppState } from "@/lib/useAppState";
+import { useToday } from "@/lib/useToday";
+import { Agenda } from "./Agenda";
+import { DemoDateControl } from "./DemoDateControl";
+import { ExamplesButton } from "./ExamplesButton";
+import { SubjectList } from "./SubjectList";
+import { ThisWeek } from "./ThisWeek";
+
+/** A day inside the examples' first term, a week before Bases de Datos' first parcial. */
+export const DEFAULT_DEMO_DATE = "2026-05-04";
+
+export function HomeView() {
+  const { state } = useAppState();
+  const [demoDate, setDemoDate] = useState(DEFAULT_DEMO_DATE);
+  const realToday = useToday();
+  const hasExamples = state.subjects.some((s) => s.isExample);
+  // Before hydration there is no saved data and no real date yet; the demo date stands in harmlessly.
+  const today = hasExamples ? demoDate : (realToday ?? demoDate);
+
+  return (
+    <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8">
+      <header className="grid gap-2">
+        <h1 className="text-4xl font-extrabold text-ink sm:text-5xl">Tu cuatrimestre, semana por semana</h1>
+        <p className="max-w-[65ch] text-lg">
+          Subí la planificación o el programa de cada materia, aunque sea una foto del foro. Cursada saca las fechas y
+          las unidades, y te dice qué estudiar para lo que viene.
+        </p>
+      </header>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+        <main id="contenido" className="grid gap-6">
+          {hasExamples && <DemoDateControl value={demoDate} onChange={setDemoDate} />}
+          <ThisWeek subjects={state.subjects} today={today} />
+          <Agenda subjects={state.subjects} />
+        </main>
+        <aside aria-label="Tus materias" className="grid gap-6">
+          <SubjectList />
+          {!hasExamples && <ExamplesButton examples={EXAMPLES} />}
+        </aside>
+      </div>
+    </div>
+  );
+}

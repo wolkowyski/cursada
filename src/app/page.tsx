@@ -1,7 +1,5 @@
+import { HomeView } from "@/components/HomeView";
+
 export default function Home() {
-  return (
-    <main>
-      <h1>Cursada</h1>
-    </main>
-  );
+  return <HomeView />;
 }
