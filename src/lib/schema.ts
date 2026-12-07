@@ -1,0 +1,125 @@
+import { z } from "zod";
+
+export const EVENT_KINDS = [
+  "parcial",
+  "recuperatorio",
+  "entrega_tp",
+  "laboratorio",
+  "final",
+  "feriado",
+  "clase",
+  "otro",
+] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+
+/** Kinds that count as something to study for in the "this week" view. */
+export const EVALUATION_KINDS: readonly EventKind[] = ["parcial", "recuperatorio", "entrega_tp", "final"];
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected an ISO date (YYYY-MM-DD)");
+
+const ExtractedUnitSchema = z.object({
+  number: z.number().int(),
+  title: z.string(),
+  topics: z.array(z.string()),
+  hours: z.number().nullable(),
+});
+
+const ExtractedEventSchema = z.object({
+  kind: z.enum(EVENT_KINDS),
+  title: z.string(),
+  /** "1er parcial" -> 1. Null when the document does not number it. */
+  sequence: z.number().int().nullable(),
+  /** Null when the document does not give a date. Never guessed. */
+  date: isoDate.nullable(),
+  /** The date exactly as the document wrote it, so a person can check it. */
+  originalText: z.string(),
+  /** True when the year was not written and came from the term the student picked. */
+  yearInferred: z.boolean(),
+  /** Unit numbers this evaluation covers, only when the document says so. */
+  units: z.array(z.number().int()).nullable(),
+  modality: z.string().nullable(),
+  page: z.number().int().nullable(),
+});
+
+const ExtractedPendingSchema = z.object({
+  kind: z.enum(EVENT_KINDS),
+  description: z.string(),
+  count: z.number().int().nullable(),
+});
+
+/** What the model returns. Also the structured-output schema sent to the API. */
+export const ExtractionSchema = z.object({
+  subjectName: z.string().nullable(),
+  units: z.array(ExtractedUnitSchema),
+  events: z.array(ExtractedEventSchema),
+  pending: z.array(ExtractedPendingSchema),
+  passingRules: z.array(z.string()),
+});
+export type Extraction = z.infer<typeof ExtractionSchema>;
+
+const OriginSchema = z.object({ documentId: z.string(), page: z.number().int().nullable() });
+export type Origin = z.infer<typeof OriginSchema>;
+
+const TermSchema = z.object({
+  year: z.number().int(),
+  number: z.union([z.literal(1), z.literal(2), z.literal("anual")]),
+});
+export type Term = z.infer<typeof TermSchema>;
+
+const StoredEventSchema = ExtractedEventSchema.extend({
+  id: z.string(),
+  origins: z.array(OriginSchema),
+  editedByHand: z.boolean(),
+  outsideTerm: z.boolean(),
+});
+export type StoredEvent = z.infer<typeof StoredEventSchema>;
+
+const StoredUnitSchema = ExtractedUnitSchema.extend({
+  origins: z.array(OriginSchema),
+  editedByHand: z.boolean(),
+});
+export type StoredUnit = z.infer<typeof StoredUnitSchema>;
+
+const PendingSchema = ExtractedPendingSchema.extend({ id: z.string(), origins: z.array(OriginSchema) });
+export type Pending = z.infer<typeof PendingSchema>;
+
+const ConflictSchema = z.object({
+  id: z.string(),
+  target: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("event"), eventId: z.string() }),
+    z.object({ type: z.literal("unit"), number: z.number().int() }),
+  ]),
+  field: z.enum(["date", "title", "units"]),
+  current: z.string(),
+  incoming: z.string(),
+  incomingOrigin: OriginSchema,
+});
+export type Conflict = z.infer<typeof ConflictSchema>;
+
+const SourceDocSchema = z.object({
+  id: z.string(),
+  fileName: z.string(),
+  kind: z.enum(["pdf", "image", "text"]),
+  addedAt: z.string(),
+  summary: z.string(),
+});
+export type SourceDoc = z.infer<typeof SourceDocSchema>;
+
+const SubjectSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  term: TermSchema,
+  documents: z.array(SourceDocSchema),
+  units: z.array(StoredUnitSchema),
+  events: z.array(StoredEventSchema),
+  pending: z.array(PendingSchema),
+  conflicts: z.array(ConflictSchema),
+  passingRules: z.array(z.string()),
+  /** True for the bundled examples, which turn on the demo date control. */
+  isExample: z.boolean(),
+});
+export type Subject = z.infer<typeof SubjectSchema>;
+
+/** Validates stored state and imported backups. */
+export const AppStateSchema = z.object({ version: z.literal(1), subjects: z.array(SubjectSchema) });
+export type AppState = z.infer<typeof AppStateSchema>;
