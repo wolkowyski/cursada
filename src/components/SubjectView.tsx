@@ -1,0 +1,102 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { useAppState } from "@/lib/useAppState";
+import { useHydrated } from "@/lib/useHydrated";
+import { ConflictList } from "./ConflictList";
+import { EditEventDialog } from "./EditEventDialog";
+import { EventsTable } from "./EventsTable";
+import { PendingList } from "./PendingList";
+import { SubjectHeader } from "./SubjectHeader";
+import { UnitsList } from "./UnitsList";
+import { UploadPanel } from "./UploadPanel";
+
+export function SubjectView({ subjectId }: { subjectId: string }) {
+  const { state, updateEvent, resolveConflict, deleteSubject } = useAppState();
+  const hydrated = useHydrated();
+  const router = useRouter();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const subject = state.subjects.find((s) => s.id === subjectId);
+
+  if (!subject) {
+    if (!hydrated) return <main id="contenido" className="mx-auto w-full max-w-6xl px-4 py-8" />;
+    return (
+      <main id="contenido" className="mx-auto grid w-full max-w-6xl gap-3 px-4 py-8">
+        <h1 className="text-4xl font-extrabold text-ink">No encontramos esa materia</h1>
+        <p>Puede que la hayas borrado, o que esté guardada en otro navegador: los datos no salen de cada navegador.</p>
+        <Link href="/">Volver al inicio</Link>
+      </main>
+    );
+  }
+
+  const editing = subject.events.find((e) => e.id === editingId);
+
+  function openEditor(eventId: string) {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setEditingId(eventId);
+  }
+
+  function closeEditor() {
+    setEditingId(null);
+    opener.current?.focus();
+  }
+
+  return (
+    <main id="contenido" className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8">
+      <SubjectHeader subject={subject} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+        <div className="grid gap-6">
+          <ConflictList subject={subject} onResolve={(id, choice) => resolveConflict(subject.id, id, choice)} />
+          <EventsTable events={subject.events} onEdit={openEditor} />
+          <UnitsList units={subject.units} />
+          <PendingList pending={subject.pending} />
+        </div>
+        <div className="grid gap-6">
+          <div className="sheet">
+            <UploadPanel subjectId={subject.id} />
+          </div>
+          <div className="grid gap-2">
+            {confirmDelete ? (
+              <>
+                <p>Se borran sus fechas, unidades y documentos de este navegador.</p>
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    className="btn bg-margin"
+                    onClick={() => {
+                      deleteSubject(subject.id);
+                      router.push("/");
+                    }}
+                  >
+                    Sí, borrar {subject.name}
+                  </button>
+                  <button type="button" className="btn-quiet" onClick={() => setConfirmDelete(false)}>
+                    Cancelar
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button type="button" className="btn-quiet justify-self-start" onClick={() => setConfirmDelete(true)}>
+                Borrar materia
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+      {editing && (
+        <EditEventDialog
+          event={editing}
+          onClose={closeEditor}
+          onSave={(edit) => {
+            updateEvent(subject.id, editing.id, edit);
+            closeEditor();
+          }}
+        />
+      )}
+    </main>
+  );
+}

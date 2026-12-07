@@ -1,0 +1,31 @@
+import { render, screen } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { makeSubject } from "@/test/factories";
+import { SubjectHeader } from "./SubjectHeader";
+
+test("shows the subject, its term, its documents and how to pass", () => {
+  const subject = makeSubject("bd", "Bases de Datos", {
+    documents: [
+      {
+        id: "d1",
+        fileName: "planificacion.pdf",
+        kind: "pdf",
+        addedAt: "2026-03-10T12:00:00Z",
+        summary: "6 unidades, 9 eventos",
+      },
+    ],
+    passingRules: ["75% de asistencia"],
+  });
+  render(<SubjectHeader subject={subject} />);
+  expect(screen.getByRole("heading", { level: 1, name: "Bases de Datos" })).toBeInTheDocument();
+  expect(screen.getByText("1.er cuatrimestre 2026")).toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "Documentos leídos" })).toHaveTextContent(
+    "planificacion.pdf: 6 unidades, 9 eventos",
+  );
+  expect(screen.getByRole("list", { name: "Para aprobar" })).toHaveTextContent("75% de asistencia");
+});
+
+test("without documents it says what to do", () => {
+  render(<SubjectHeader subject={makeSubject("bd", "Bases de Datos")} />);
+  expect(screen.getByText(/Todavía no sumaste documentos/)).toBeInTheDocument();
+});
