@@ -1,0 +1,118 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { ERROR_COPY } from "@/lib/errorCopy";
+import { EXTRACT_ERROR_CODES, type ExtractResponse } from "@/lib/extractContract";
+import type { Extraction } from "@/lib/schema";
+import { createAppStore } from "@/lib/storage";
+import { AppStoreProvider } from "@/lib/useAppState";
+import { MemoryStorage } from "@/test/memoryStorage";
+import { UploadPanel } from "./UploadPanel";
+
+const extraction: Extraction = {
+  subjectName: "Bases de Datos",
+  units: [{ number: 1, title: "Introducción", topics: [], hours: null }],
+  events: [
+    {
+      kind: "parcial",
+      title: "1er parcial",
+      sequence: 1,
+      date: "2026-05-11",
+      originalText: "11/05",
+      yearInferred: true,
+      units: [1],
+      modality: null,
+      page: null,
+    },
+  ],
+  pending: [],
+  passingRules: [],
+};
+
+function setup() {
+  let n = 0;
+  const store = createAppStore(new MemoryStorage(), () => `id${++n}`);
+  const subjectId = store.createSubject("Bases de Datos", { year: 2026, number: 1 });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <AppStoreProvider store={store}>{children}</AppStoreProvider>
+  );
+  render(<UploadPanel subjectId={subjectId} />, { wrapper });
+  return { store, user: userEvent.setup() };
+}
+
+function respond(body: ExtractResponse) {
+  return vi.fn(async () => Response.json(body));
+}
+
+const pdf = (bytes = 10) => new File([new Uint8Array(bytes)], "planificacion.pdf", { type: "application/pdf" });
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("UploadPanel", () => {
+  test("a successful read adds the document to the subject and lists what it found", async () => {
+    vi.stubGlobal("fetch", respond({ ok: true, extraction, mode: "live" }));
+    const { store, user } = setup();
+    await user.upload(screen.getByLabelText(/archivo/i), pdf());
+    await user.click(screen.getByRole("button", { name: "Leer documento" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Listo: 1 unidad, 1 evento");
+    expect(screen.getByRole("list", { name: "Lo que se encontró" })).toHaveTextContent("1er parcial");
+    expect(store.getSnapshot().state.subjects[0]?.documents[0]?.fileName).toBe("planificacion.pdf");
+  });
+
+  test.each(EXTRACT_ERROR_CODES)("the %s error shows its message and next step", async (code) => {
+    vi.stubGlobal("fetch", respond({ ok: false, error: code }));
+    const { user } = setup();
+    await user.type(screen.getByLabelText(/pegá el texto/i), "Cronograma");
+    await user.click(screen.getByRole("button", { name: "Leer documento" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(ERROR_COPY[code].message);
+    expect(alert).toHaveTextContent(ERROR_COPY[code].hint);
+  });
+
+  test("without a connection the document stays and can be retried", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(Response.json({ ok: true, extraction, mode: "live" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { user } = setup();
+    await user.upload(screen.getByLabelText(/archivo/i), pdf());
+    await user.click(screen.getByRole("button", { name: "Leer documento" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_COPY.offline.message);
+    await user.click(screen.getByRole("button", { name: "Probar de nuevo" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Listo");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  test("a PDF over 4 MB is refused without calling the server", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { user } = setup();
+    await user.upload(screen.getByLabelText(/archivo/i), pdf(4.2 * 1024 * 1024));
+    await user.click(screen.getByRole("button", { name: "Leer documento" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_COPY.too_large.message);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test("the paste action moves focus to the text box", async () => {
+    vi.stubGlobal("fetch", respond({ ok: false, error: "unreadable" }));
+    const { user } = setup();
+    await user.upload(screen.getByLabelText(/archivo/i), pdf());
+    await user.click(screen.getByRole("button", { name: "Leer documento" }));
+    await user.click(await screen.findByRole("button", { name: "Pegar el texto" }));
+    expect(screen.getByLabelText(/pegá el texto/i)).toHaveFocus();
+  });
+
+  test("says when the answer is a stored example because no model key is set", async () => {
+    vi.stubGlobal("fetch", respond({ ok: true, extraction, mode: "fixture" }));
+    const { user } = setup();
+    await user.type(screen.getByLabelText(/pegá el texto/i), "Cronograma");
+    await user.click(screen.getByRole("button", { name: "Leer documento" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("respuesta de ejemplo");
+  });
+});
