@@ -127,6 +127,14 @@
     color: var(--color-graphite);
     border-bottom: 1px dashed var(--color-graphite);
   }
+  /* A note written against the notebook's red margin line: for problems with the student's data. */
+  .notice {
+    border-left: 4px solid var(--color-margin);
+    background: white;
+    padding: 0.75rem 1rem;
+    max-width: 75ch;
+  }
+
   .flag-warn {
     font-size: 0.8125rem;
     color: var(--color-margin);

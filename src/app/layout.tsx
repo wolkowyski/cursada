@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible, Bricolage_Grotesque } from "next/font/google";
 import Link from "next/link";
+import { StorageWarning } from "@/components/StorageWarning";
 import "./globals.css";
 
 // Atkinson Hyperlegible was drawn for low-vision readers: distinct letterforms for long lists of dates.
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </Link>
           </div>
         </nav>
+        <StorageWarning />
         {children}
         <footer className="mt-auto border-t border-rule bg-paper">
           <p className="mx-auto w-full max-w-6xl px-4 py-4 text-sm text-graphite">

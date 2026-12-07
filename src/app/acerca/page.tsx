@@ -1,0 +1,123 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { buildSystemPrompt } from "@/server/prompt";
+
+export const metadata: Metadata = { title: "Cómo funciona" };
+
+const sectionClass = "grid max-w-[70ch] gap-3";
+const headingClass = "text-2xl font-bold text-ink";
+
+/** Static page: it imports the real prompt so what the student reads is what the model receives. */
+export default function AboutPage() {
+  return (
+    <main id="contenido" className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-8">
+      <header className="grid max-w-[70ch] gap-2">
+        <h1 className="text-4xl font-extrabold text-ink sm:text-5xl">Cómo funciona</h1>
+        <p className="text-lg">
+          Qué hace Cursada con tus documentos, qué le pide al modelo de lenguaje y en qué se puede equivocar.
+        </p>
+      </header>
+
+      <section aria-labelledby="que-hace" className={sectionClass}>
+        <h2 id="que-hace" className={headingClass}>
+          Qué hace
+        </h2>
+        <p>
+          Cada cátedra publica sus fechas a su manera: una planificación en PDF, un programa analítico, un aviso en el
+          foro. Cursada lee esos documentos con un modelo de lenguaje (Claude, de Anthropic), saca las unidades, los
+          parciales, las entregas y los feriados, y los junta en una sola agenda del cuatrimestre.
+        </p>
+        <p>
+          La vista &quot;Esta semana&quot; mira los próximos 7 días y la próxima evaluación de cada materia dentro de
+          los próximos 21, y te muestra qué unidades entran para que sepas qué estudiar.
+        </p>
+        <p>
+          Si dos documentos dicen cosas distintas sobre la misma fecha, Cursada no elige por vos: te muestra las dos y
+          decidís. Todo lo que el modelo extrae se puede corregir a mano.
+        </p>
+      </section>
+
+      <section aria-labelledby="datos" className={sectionClass}>
+        <h2 id="datos" className={headingClass}>
+          Qué datos salen de tu navegador
+        </h2>
+        <ul className="grid list-disc gap-2 pl-6">
+          <li>
+            Tus materias, fechas y correcciones se guardan solo en este navegador (en su almacenamiento local). No hay
+            cuentas ni base de datos. Para pasarlas a otra compu, usá &quot;Exportar datos&quot; en la página principal.
+          </li>
+          <li>
+            Lo único que sale es el documento que subís, junto con el nombre de la materia, el cuatrimestre y la fecha
+            de hoy. Va a nuestro servidor y de ahí al modelo. El documento no se guarda: el servidor solo anota cuánto
+            tardó la lectura y cuántos tokens usó, sin el contenido.
+          </li>
+          <li>
+            Para frenar abusos, el servidor cuenta los pedidos por dirección IP durante 10 minutos, en memoria. Ese
+            conteo se borra solo.
+          </li>
+          <li>
+            Le pedimos al modelo que no extraiga nombres de personas, correos ni teléfonos, así que los datos de los
+            docentes no terminan en tu agenda.
+          </li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="prompt" className={sectionClass}>
+        <h2 id="prompt" className={headingClass}>
+          Qué le pedimos al modelo
+        </h2>
+        <p>Las instrucciones, en resumen:</p>
+        <ul className="grid list-disc gap-2 pl-6">
+          <li>Sacar unidades con sus temas, evaluaciones con fecha y qué unidades entran en cada una.</li>
+          <li>
+            No inventar fechas nunca. Lo que el documento no fecha queda como pendiente, por ejemplo &quot;3 instancias
+            de evaluación&quot; sin día.
+          </li>
+          <li>
+            Leer las fechas como día/mes, que es como se escriben acá: &quot;11/08&quot; es el 11 de agosto, no el 8 de
+            noviembre.
+          </li>
+          <li>
+            Copiar el texto original de cada fecha, para que puedas comparar. Si el documento no dice el año, se
+            completa con el del cuatrimestre y la fecha queda marcada como &quot;año supuesto&quot;.
+          </li>
+        </ul>
+        <p>
+          Además, la respuesta tiene que cumplir un formato fijo, y Cursada la vuelve a validar antes de usarla. Si no
+          lo cumple, se descarta en lugar de cargar datos a medias.
+        </p>
+        <details className="sheet">
+          <summary className="cursor-pointer font-bold text-ink">Ver las instrucciones completas</summary>
+          <pre className="mt-3 overflow-x-auto whitespace-pre-wrap text-sm">{buildSystemPrompt()}</pre>
+        </details>
+      </section>
+
+      <section aria-labelledby="limites" className={sectionClass}>
+        <h2 id="limites" className={headingClass}>
+          Limitaciones
+        </h2>
+        <ul className="grid list-disc gap-2 pl-6">
+          <li>
+            El modelo se puede equivocar, sobre todo con fotos borrosas, tablas complicadas o fechas escritas de forma
+            rara. Revisá las fechas importantes contra el documento original.
+          </li>
+          <li>
+            Una fecha muy lejos del cuatrimestre se marca &quot;fuera del cuatrimestre, revisá&quot;: suele ser un año
+            mal supuesto.
+          </li>
+          <li>Los feriados salen solo de lo que dicen tus documentos. Cursada no consulta el calendario oficial.</li>
+          <li>
+            Cada lectura acepta un PDF o hasta 5 fotos, con un total de 4 MB. Si un PDF es muy grande, pegá el texto.
+          </li>
+          <li>
+            Si cambiás de navegador o borrás los datos del sitio, tus materias se pierden. Exportá un respaldo cada
+            tanto.
+          </li>
+        </ul>
+        <p>
+          <Link href="/">Volver a la agenda</Link>
+        </p>
+      </section>
+    </main>
+  );
+}

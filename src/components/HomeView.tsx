@@ -5,6 +5,7 @@ import { EXAMPLES } from "@/examples";
 import { useAppState } from "@/lib/useAppState";
 import { useToday } from "@/lib/useToday";
 import { Agenda } from "./Agenda";
+import { BackupControls } from "./BackupControls";
 import { DemoDateControl } from "./DemoDateControl";
 import { ExamplesButton } from "./ExamplesButton";
 import { SubjectList } from "./SubjectList";
@@ -40,6 +41,7 @@ export function HomeView() {
         <aside aria-label="Tus materias" className="grid gap-6">
           <SubjectList />
           {!hasExamples && <ExamplesButton examples={EXAMPLES} />}
+          <BackupControls />
         </aside>
       </div>
     </div>
