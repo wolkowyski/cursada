@@ -101,4 +101,16 @@ The next real step would be server rendering with stored data, which the design 
 
 ## In production
 
-_Added after the first deploy: the same Lighthouse runs against the Vercel URL._
+The same runs against https://cursada-three.vercel.app (Vercel, Hobby plan), Lighthouse mobile with
+simulated throttling, three runs each for the pages with saved data:
+
+| Page              | Visit           | Performance | Accessibility | Best practices | SEO  | LCP    | CLS |
+| ----------------- | --------------- | ----------- | ------------- | -------------- | ---- | ------ | --- |
+| `/`               | first visit     | 1.00        | 1.00          | 1.00           | 1.00 | 0.80 s | 0   |
+| `/acerca`         | first visit     | 1.00        | 1.00          | 1.00           | 1.00 | 0.79 s | 0   |
+| `/`               | with saved data | 1.00        | 1.00          | 1.00           | —    | 0.80 s | 0   |
+| `/materias/ex-bd` | with saved data | 0.99        | 1.00          | 1.00           | —    | 2.0 s  | 0   |
+
+The subject page does better in production than locally (LCP 2.0 s against 2.5 to 2.9 s): Vercel serves
+the JavaScript compressed from a CDN, so the simulated slow phone downloads less. The whole end-to-end
+suite, axe included, also passes against the production URL (`E2E_BASE_URL`, see `docs/DEPLOY.md`).

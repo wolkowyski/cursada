@@ -6,7 +6,9 @@ with a **"This week, study this"** view: for each upcoming exam, which units it 
 
 Made for engineering students at UTN FRRe (Argentina), so the interface is in Spanish.
 
-- **Live:** _link added after the first deploy_
+![Cursada's home page with the example subjects: "Esta semana estudiá esto" counts 7 days to the first Bases de Datos exam and lists its units; each subject has its own highlighter color](docs/screenshot.png)
+
+- **Live:** https://cursada-three.vercel.app (press "Probar con materias de ejemplo" to see it with data)
 - **Cost to run:** zero. Documents are read for free by the AI built into Chrome, on the student's own
   computer. No account, no API key, no database.
 
