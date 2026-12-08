@@ -66,6 +66,20 @@ describe("mergeExtraction", () => {
     expect(twice.pending).toHaveLength(1);
   });
 
+  test("repeated rows of one document are separate events, not conflicts", () => {
+    // A schedule lists many classes with the same title on different days.
+    const clase = (date: string) => parcial(1, date, { kind: "clase", title: "Clase", sequence: null });
+    const schedule: Extraction = {
+      ...basesDeDatos,
+      events: [clase("2026-03-16"), clase("2026-03-19"), clase("2026-03-26")],
+    };
+    const newId = idGenerator();
+    const once = mergeExtraction(emptySubject("Bases de Datos"), schedule, doc("d1"), newId);
+    expect(once.events.map((e) => e.date)).toEqual(["2026-03-16", "2026-03-19", "2026-03-26"]);
+    expect(once.conflicts).toEqual([]);
+    expect(mergeExtraction(once, schedule, doc("d1"), newId)).toEqual(once);
+  });
+
   test("keeps where each fact came from", () => {
     const merged = mergeExtraction(emptySubject("Bases de Datos"), basesDeDatos, doc("d1"), idGenerator());
     expect(merged.events[0]?.origins).toEqual([{ documentId: "d1", page: null }]);

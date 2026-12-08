@@ -82,13 +82,20 @@ export function mergeExtraction(
   // Events, keyed by kind + sequence (or title). Count the ones that gain a date here.
   const events: StoredEvent[] = subject.events.map((e) => ({ ...e }));
   const newlyDatedKinds: ExtractedEvent["kind"][] = [];
+  // Events this document already matched: a second row of the same document with the same key (a
+  // schedule's many "Clase" rows) is another event, not a disagreement with the first.
+  const matched = new Set<string>();
   for (const incoming of extraction.events) {
     const origin: Origin = { documentId: doc.id, page: incoming.page };
-    const current = events.find((e) => eventKey(e) === eventKey(incoming));
+    const candidates = events.filter((e) => eventKey(e) === eventKey(incoming));
+    const current = candidates.find((e) => e.date === incoming.date) ?? candidates.find((e) => !matched.has(e.id));
+    if (current) matched.add(current.id);
     if (!current) {
+      const id = newId();
+      matched.add(id);
       events.push({
         ...incoming,
-        id: newId(),
+        id,
         origins: [origin],
         editedByHand: false,
         outsideTerm: outsideTerm(incoming.date, subject),
