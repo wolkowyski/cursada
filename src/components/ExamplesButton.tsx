@@ -7,7 +7,7 @@ export function ExamplesButton({ examples }: { examples: Subject[] }) {
   const { loadExamples } = useAppState();
   return (
     <div className="grid gap-2">
-      <button type="button" className="btn-quiet" onClick={() => loadExamples(examples)}>
+      <button type="button" className="btn-quiet justify-self-start" onClick={() => loadExamples(examples)}>
         Probar con materias de ejemplo
       </button>
       <p className="text-sm text-graphite">

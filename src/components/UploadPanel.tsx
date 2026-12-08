@@ -90,34 +90,42 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
         : "";
 
   return (
-    <section aria-labelledby={`${fileHintId}-title`} className="upload">
-      <h2 id={`${fileHintId}-title`}>Sumar un documento</h2>
-      <form onSubmit={onSubmit}>
-        <label>
-          Archivo: un PDF o hasta 5 fotos
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp"
-            multiple
-            aria-describedby={fileHintId}
-            onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
-          />
-        </label>
-        <p id={fileHintId}>Planificación, programa analítico o fotos del aviso del foro. Hasta 4 MB.</p>
-        <label>
+    <section aria-labelledby={`${fileHintId}-title`} className="sheet grid gap-4">
+      <h2 id={`${fileHintId}-title`} className="text-xl font-bold text-ink">
+        Sumar un documento
+      </h2>
+      <form onSubmit={onSubmit} className="grid gap-4">
+        <div className="grid gap-1">
+          <label className="field">
+            Archivo: un PDF o hasta 5 fotos
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/pdf,image/jpeg,image/png,image/webp"
+              multiple
+              aria-describedby={fileHintId}
+              onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+            />
+          </label>
+          <p id={fileHintId} className="text-sm text-graphite">
+            Planificación, programa analítico o fotos del aviso del foro. Hasta 4 MB.
+          </p>
+        </div>
+        <label className="field">
           O pegá el texto del documento
           <textarea ref={textRef} value={text} onChange={(e) => setText(e.target.value)} rows={4} />
         </label>
-        <button type="submit" disabled={working}>
+        <button type="submit" className="btn justify-self-start" disabled={working}>
           Leer documento
         </button>
       </form>
 
-      <p role="status">{statusText}</p>
+      <p role="status" className="empty:hidden">
+        {statusText}
+      </p>
 
       {phase.name === "error" && (
-        <div role="alert">
+        <div role="alert" className="notice grid gap-2">
           <p>{ERROR_COPY[phase.code].message}</p>
           <p>
             {ERROR_COPY[phase.code].hint}
@@ -125,14 +133,18 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
               ? ` Se puede volver a probar en ${Math.ceil(phase.retryAfterSeconds / 60)} min.`
               : ""}
           </p>
-          <button type="button" onClick={() => onAction(ERROR_COPY[phase.code].action)}>
+          <button
+            type="button"
+            className="btn-quiet justify-self-start"
+            onClick={() => onAction(ERROR_COPY[phase.code].action)}
+          >
             {ACTION_LABEL[ERROR_COPY[phase.code].action]}
           </button>
         </div>
       )}
 
       {phase.name === "done" && phase.extraction.events.length > 0 && (
-        <ul aria-label="Lo que se encontró">
+        <ul aria-label="Lo que se encontró" className="grid list-disc gap-1 pl-6">
           {phase.extraction.events.map((event) => (
             <li key={`${event.kind}-${event.title}-${event.date ?? "sin-fecha"}`}>
               {event.title}: {event.date ? formatShort(event.date) : "sin fecha todavía"}

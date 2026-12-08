@@ -46,16 +46,16 @@ export function SubjectView({ subjectId }: { subjectId: string }) {
   }
 
   return (
-    <main id="contenido" className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8">
+    <main id="contenido" className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-8">
       <SubjectHeader subject={subject} />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <div className="grid gap-6">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+        <div className="grid min-w-0 gap-6">
           <ConflictList subject={subject} onResolve={(id, choice) => resolveConflict(subject.id, id, choice)} />
           <EventsTable events={subject.events} onEdit={openEditor} />
           <UnitsList units={subject.units} />
           <PendingList pending={subject.pending} />
         </div>
-        <div className="grid gap-6">
+        <div className="grid min-w-0 gap-6">
           <div className="sheet">
             <UploadPanel subjectId={subject.id} />
           </div>

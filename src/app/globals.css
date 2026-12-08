@@ -120,6 +120,9 @@
     padding: 0.5rem 0.625rem;
     background: white;
     min-height: 2.75rem;
+    /* File inputs have a wide intrinsic size; without this they push narrow columns past 375 px. */
+    min-width: 0;
+    max-width: 100%;
   }
 
   .flag {

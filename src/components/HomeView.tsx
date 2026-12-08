@@ -23,7 +23,7 @@ export function HomeView() {
   const today = hasExamples ? demoDate : (realToday ?? demoDate);
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8">
+    <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-8">
       <header className="grid gap-2">
         <h1 className="text-4xl font-extrabold text-ink sm:text-5xl">Tu cuatrimestre, semana por semana</h1>
         <p className="max-w-[65ch] text-lg">
@@ -32,7 +32,7 @@ export function HomeView() {
         </p>
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <main id="contenido" className="grid gap-6">
           {hasExamples && <DemoDateControl value={demoDate} onChange={setDemoDate} />}
           <ThisWeek subjects={state.subjects} today={today} />
