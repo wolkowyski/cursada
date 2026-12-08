@@ -35,7 +35,7 @@ export function SubjectView({ subjectId }: { subjectId: string }) {
     // not jump down when the subject appears (Lighthouse measured that shift; see docs/AUDIT.md).
     if (!hydrated) return <main id="contenido" className="mx-auto min-h-dvh w-full max-w-6xl px-4 py-8" />;
     return (
-      <main id="contenido" className="mx-auto grid w-full max-w-6xl gap-3 px-4 py-8">
+      <main id="contenido" className="mx-auto grid min-h-dvh w-full max-w-6xl content-start gap-3 px-4 py-8">
         <h1 className="text-4xl font-extrabold text-ink">No encontramos esa materia</h1>
         <p>Puede que la hayas borrado, o que esté guardada en otro navegador: los datos no salen de cada navegador.</p>
         <Link href="/">Volver al inicio</Link>
