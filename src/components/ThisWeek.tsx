@@ -2,6 +2,7 @@ import { formatShort } from "@/lib/dates";
 import { thisWeek, type StudyFocus } from "@/lib/agenda";
 import { KIND_LABEL } from "@/lib/labels";
 import type { Subject } from "@/lib/schema";
+import { subjectColor, type Highlighter } from "@/lib/subjectColor";
 import { EventDate } from "./EventDate";
 
 function when(daysLeft: number): string {
@@ -10,23 +11,22 @@ function when(daysLeft: number): string {
   return `en ${daysLeft} días`;
 }
 
-function Focus({ focus, subject }: { focus: StudyFocus; subject: Subject | undefined }) {
+function Focus({ focus, subject, color }: { focus: StudyFocus; subject: Subject | undefined; color: Highlighter }) {
   const headingId = `focus-${focus.subjectId}`;
-  const urgent = focus.daysLeft <= 7;
   // Units the event names but no document described yet still deserve a line.
   const missing = (focus.event.units ?? []).filter((n) => !subject?.units.some((u) => u.number === n));
 
   return (
     <article
       aria-labelledby={headingId}
-      className={`grid gap-4 border-l-4 py-1 pl-4 sm:grid-cols-[7rem_1fr] ${urgent ? "border-margin" : "border-ink"}`}
+      className={`hl-${color} grid items-start gap-4 border-t-2 border-dashed border-rule pt-5 first-of-type:border-0 first-of-type:pt-0 sm:grid-cols-[7.5rem_1fr]`}
     >
-      <p aria-hidden="true" className={`font-display leading-none ${urgent ? "text-margin" : "text-ink"}`}>
-        <span className="block text-6xl font-extrabold tabular-nums">{focus.daysLeft}</span>
-        <span className="text-lg font-bold">{focus.daysLeft === 1 ? "día" : "días"}</span>
+      <p aria-hidden="true" className="countdown font-display leading-none">
+        <span className="text-5xl font-extrabold tabular-nums">{focus.daysLeft}</span>
+        <span className="text-base font-bold">{focus.daysLeft === 1 ? "día" : "días"}</span>
       </p>
       <div className="grid gap-2">
-        <h3 id={headingId} className="text-2xl font-bold">
+        <h3 id={headingId} className="text-2xl font-extrabold">
           {focus.subjectName}
         </h3>
         <p className="text-lg">
@@ -62,7 +62,7 @@ export function ThisWeek({ subjects, today }: { subjects: Subject[]; today: stri
 
   return (
     <section aria-labelledby="this-week" className="sheet grid gap-6">
-      <h2 id="this-week" className="text-3xl font-extrabold">
+      <h2 id="this-week" className="text-3xl font-extrabold sm:text-4xl">
         Esta semana estudiá esto
       </h2>
       {focus.length === 0 ? (
@@ -70,7 +70,14 @@ export function ThisWeek({ subjects, today }: { subjects: Subject[]; today: stri
           No hay evaluaciones en las próximas tres semanas. Sumá la planificación de tus materias para ver qué se viene.
         </p>
       ) : (
-        focus.map((f) => <Focus key={f.subjectId} focus={f} subject={subjects.find((s) => s.id === f.subjectId)} />)
+        focus.map((f) => (
+          <Focus
+            key={f.subjectId}
+            focus={f}
+            subject={subjects.find((s) => s.id === f.subjectId)}
+            color={subjectColor(subjects, f.subjectId)}
+          />
+        ))
       )}
       {next7Days.length > 0 && (
         <div>
@@ -82,7 +89,7 @@ export function ThisWeek({ subjects, today }: { subjects: Subject[]; today: stri
                 <span>
                   {item.event.title} <span className="text-graphite">({KIND_LABEL[item.event.kind]})</span>
                 </span>
-                <span className="text-graphite">{item.subjectName}</span>
+                <span className={`hl-${subjectColor(subjects, item.subjectId)} marker`}>{item.subjectName}</span>
               </li>
             ))}
           </ul>

@@ -16,7 +16,7 @@ test("shows the subject, its term, its documents and how to pass", () => {
     ],
     passingRules: ["75% de asistencia"],
   });
-  render(<SubjectHeader subject={subject} />);
+  render(<SubjectHeader subject={subject} color="violet" />);
   expect(screen.getByRole("heading", { level: 1, name: "Bases de Datos" })).toBeInTheDocument();
   expect(screen.getByText("1.er cuatrimestre 2026")).toBeInTheDocument();
   expect(screen.getByRole("list", { name: "Documentos leídos" })).toHaveTextContent(
@@ -26,6 +26,6 @@ test("shows the subject, its term, its documents and how to pass", () => {
 });
 
 test("without documents it says what to do", () => {
-  render(<SubjectHeader subject={makeSubject("bd", "Bases de Datos")} />);
+  render(<SubjectHeader subject={makeSubject("bd", "Bases de Datos")} color="violet" />);
   expect(screen.getByText(/Todavía no sumaste documentos/)).toBeInTheDocument();
 });

@@ -35,19 +35,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Ir al contenido
         </a>
-        <nav aria-label="Principal" className="border-b border-rule bg-paper">
+        <nav aria-label="Principal" className="border-b-2 border-ink bg-paper">
           <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3">
-            <Link href="/" className="font-display text-2xl font-extrabold no-underline">
+            <Link href="/" className="font-display text-2xl font-extrabold tracking-tight no-underline">
               Cursada
             </Link>
-            <Link href="/acerca" className="font-bold">
+            <Link href="/acerca" className="btn-quiet">
               Cómo funciona
             </Link>
           </div>
         </nav>
         <StorageWarning />
         {children}
-        <footer className="mt-auto border-t border-rule bg-paper">
+        <footer className="mt-auto border-t-2 border-ink bg-paper">
           <p className="mx-auto w-full max-w-6xl px-4 py-4 text-sm text-graphite">
             Tus materias quedan guardadas solo en este navegador.
           </p>

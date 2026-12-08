@@ -27,7 +27,7 @@ test("with example subjects the demo date control appears and drives this week",
 test("the server page leaves out what depends on saved data, so nothing jumps when it loads", () => {
   const { wrapper } = storeWith([example]);
   const html = renderToString(<HomeView />, { wrapper });
-  expect(html).toContain("Tu cuatrimestre, semana por semana");
+  expect(html).toContain("semana por semana</span></h1>");
   // The server cannot see localStorage: an empty agenda here would be replaced, and pushed down, on load.
   expect(html).not.toContain("No hay evaluaciones en las próximas tres semanas");
   expect(html).not.toContain("Todavía no hay fechas");

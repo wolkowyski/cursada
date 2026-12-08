@@ -27,7 +27,9 @@ export function HomeView() {
   return (
     <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-8">
       <header className="grid gap-2">
-        <h1 className="text-4xl font-extrabold text-ink sm:text-5xl">Tu cuatrimestre, semana por semana</h1>
+        <h1 className="text-4xl font-extrabold sm:text-6xl">
+          Tu cuatrimestre, <span className="marker">semana por semana</span>
+        </h1>
         <p className="max-w-[65ch] text-lg">
           Subí la planificación o el programa de cada materia, aunque sea una foto del foro. Cursada saca las fechas y
           las unidades, y te dice qué estudiar para lo que viene.

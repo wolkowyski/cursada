@@ -24,7 +24,7 @@ export function ConflictList({
   if (subject.conflicts.length === 0) return null;
 
   return (
-    <section aria-labelledby="conflicts" className="sheet grid gap-3 border-l-4 border-l-margin">
+    <section aria-labelledby="conflicts" className="sheet sheet-alert grid gap-3">
       <h2 id="conflicts" className="text-2xl font-extrabold">
         Datos que no coinciden
       </h2>

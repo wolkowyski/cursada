@@ -1,8 +1,9 @@
 import type { StoredUnit } from "@/lib/schema";
+import type { Highlighter } from "@/lib/subjectColor";
 
-export function UnitsList({ units }: { units: StoredUnit[] }) {
+export function UnitsList({ units, color }: { units: StoredUnit[]; color: Highlighter }) {
   return (
-    <section aria-labelledby="units" className="sheet grid gap-3">
+    <section aria-labelledby="units" className={`hl-${color} sheet grid gap-3`}>
       <h2 id="units" className="text-2xl font-extrabold">
         Unidades
       </h2>
@@ -12,7 +13,7 @@ export function UnitsList({ units }: { units: StoredUnit[] }) {
         <ol className="grid gap-3">
           {units.map((unit) => (
             <li key={unit.number}>
-              <span className="font-bold">
+              <span className="marker font-bold">
                 Unidad {unit.number}: {unit.title}
                 {unit.hours !== null ? ` (${unit.hours} h)` : ""}
               </span>

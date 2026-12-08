@@ -6,17 +6,23 @@ import { buildAgenda, type AgendaItem } from "@/lib/agenda";
 import { formatShort } from "@/lib/dates";
 import { KIND_LABEL } from "@/lib/labels";
 import { EVALUATION_KINDS, type Subject } from "@/lib/schema";
+import { subjectColor, type Highlighter } from "@/lib/subjectColor";
 import { EventDate } from "./EventDate";
 
-function Row({ item }: { item: AgendaItem }) {
+function Row({ item, color }: { item: AgendaItem; color: Highlighter }) {
   const evaluation = EVALUATION_KINDS.includes(item.event.kind);
   return (
-    <li className="grid gap-x-4 border-b border-rule py-2 sm:grid-cols-[8rem_1fr_auto]">
+    <li className="grid gap-x-4 border-b-2 border-dashed border-rule py-2.5 last:border-0 sm:grid-cols-[8rem_1fr_auto]">
       <EventDate event={item.event} />
       <span className={evaluation ? "font-bold" : undefined}>
         {item.event.title} <span className="font-normal text-graphite">({KIND_LABEL[item.event.kind]})</span>
       </span>
-      <Link href={`/materias/${item.subjectId}`}>{item.subjectName}</Link>
+      <Link
+        href={`/materias/${item.subjectId}`}
+        className={`hl-${color} marker self-start justify-self-start font-bold`}
+      >
+        {item.subjectName}
+      </Link>
     </li>
   );
 }
@@ -33,7 +39,7 @@ export function Agenda({ subjects }: { subjects: Subject[] }) {
   return (
     <section aria-labelledby="agenda" className="sheet grid gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 id="agenda" className="text-3xl font-extrabold">
+        <h2 id="agenda" className="text-3xl font-extrabold sm:text-4xl">
           Agenda
         </h2>
         <div className="flex flex-wrap items-end gap-4">
@@ -61,12 +67,12 @@ export function Agenda({ subjects }: { subjects: Subject[] }) {
 
       {weeks.map((week) => (
         <section key={week.weekStart} aria-labelledby={`week-${week.weekStart}`}>
-          <h3 id={`week-${week.weekStart}`} className="text-lg font-bold text-ink">
+          <h3 id={`week-${week.weekStart}`} className="text-lg font-extrabold">
             Semana del {formatShort(week.weekStart)}
           </h3>
           <ul>
             {week.items.map((item) => (
-              <Row key={item.event.id} item={item} />
+              <Row key={item.event.id} item={item} color={subjectColor(subjects, item.subjectId)} />
             ))}
           </ul>
         </section>
@@ -79,7 +85,7 @@ export function Agenda({ subjects }: { subjects: Subject[] }) {
           </h3>
           <ul aria-label="Sin fecha todavía">
             {undated.map((item) => (
-              <Row key={item.event.id} item={item} />
+              <Row key={item.event.id} item={item} color={subjectColor(subjects, item.subjectId)} />
             ))}
           </ul>
         </section>

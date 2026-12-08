@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { subjectColor } from "@/lib/subjectColor";
 import { useAppState } from "@/lib/useAppState";
 import { useHydrated } from "@/lib/useHydrated";
 import { ConflictList } from "./ConflictList";
@@ -56,18 +57,16 @@ export function SubjectView({ subjectId }: { subjectId: string }) {
 
   return (
     <main id="contenido" className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-8">
-      <SubjectHeader subject={subject} />
+      <SubjectHeader subject={subject} color={subjectColor(state.subjects, subject.id)} />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <div className="grid min-w-0 gap-6">
           <ConflictList subject={subject} onResolve={(id, choice) => resolveConflict(subject.id, id, choice)} />
           <EventsTable events={subject.events} onEdit={openEditor} />
-          <UnitsList units={subject.units} />
+          <UnitsList units={subject.units} color={subjectColor(state.subjects, subject.id)} />
           <PendingList pending={subject.pending} />
         </div>
         <div className="grid min-w-0 gap-6">
-          <div className="sheet">
-            <UploadPanel subjectId={subject.id} />
-          </div>
+          <UploadPanel subjectId={subject.id} />
           <div className="grid gap-2">
             {confirmDelete ? (
               <>
@@ -75,7 +74,7 @@ export function SubjectView({ subjectId }: { subjectId: string }) {
                 <div className="flex flex-wrap gap-3">
                   <button
                     type="button"
-                    className="btn bg-margin"
+                    className="btn bg-margin text-white"
                     onClick={() => {
                       deleteSubject(subject.id);
                       router.push("/");

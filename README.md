@@ -165,8 +165,8 @@ built with no budget.
 | Check                                                                                                 | Tool                               | Where               |
 | ----------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------- |
 | Format, lint (Next + full `jsx-a11y` recommended), strict types                                       | Prettier, ESLint, `tsc`            | CI                  |
-| 214 unit and component tests; 17 of 20 components have their own test file                            | Vitest + Testing Library           | CI                  |
-| 11 end-to-end tests, each on desktop and on a Pixel 7, including the on-device read with a fake model | Playwright                         | CI                  |
+| 217 unit and component tests; 17 of 20 components have their own test file                            | Vitest + Testing Library           | CI                  |
+| 12 end-to-end tests, each on desktop and on a Pixel 7, including the on-device read with a fake model | Playwright                         | CI                  |
 | Zero WCAG 2.2 AA violations on every page, empty and with saved data                                  | axe                                | CI (in the e2e run) |
 | No layout shift when saved data loads (under 0.01)                                                    | Playwright + `PerformanceObserver` | CI (in the e2e run) |
 | Performance, accessibility and best practices ≥ 90 on mobile                                          | Lighthouse CI                      | CI                  |

@@ -1,20 +1,22 @@
 @import "tailwindcss";
 
 /*
-  Cursada looks like the squared notebook engineering students actually use: a white sheet with a
-  faint grid, text in ballpoint blue, the red of the notebook margin kept for what is urgent, and
-  highlighter yellow for the units an exam covers.
+  Cursada looks like a student's study notes: black ink on a clean sheet, thick outlined cards that
+  sit on a hard shadow like stickers, and highlighters. Each subject gets its own highlighter color
+  (src/lib/subjectColor.ts), so a glance at the agenda tells which subject a date belongs to; the name
+  is always written too, since color alone cannot carry meaning. Red stays for what needs checking.
 */
 @theme {
-  --color-paper: #fbfcfe;
-  --color-grid: #e3eaf3;
-  --color-ink: #1d3c8f;
-  --color-ink-dark: #152c6b;
-  --color-text: #1a1f2b;
-  --color-graphite: #545d6e;
-  --color-margin: #b8322b;
-  --color-marker: #fff07a;
-  --color-rule: #c9d4e3;
+  --color-paper: #fffdf7;
+  --color-sheet: #ffffff;
+  --color-ink: #141414;
+  --color-ink-dark: #000000;
+  --color-text: #141414;
+  --color-graphite: #4a4a4a;
+  --color-margin: #c21d17;
+  --color-marker: #ffe94d;
+  --color-rule: #e4dfd2;
+  --color-wash: #f4f0e4;
 
   --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
   --font-body: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
@@ -24,10 +26,6 @@
   html {
     color: var(--color-text);
     background-color: var(--color-paper);
-    background-image:
-      linear-gradient(var(--color-grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
-    background-size: 24px 24px;
     font-family: var(--font-body);
     line-height: 1.55;
   }
@@ -36,7 +34,8 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    line-height: 1.15;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
     text-wrap: balance;
   }
 
@@ -44,12 +43,13 @@
     color: var(--color-ink);
     /* Color alone does not mark a link inside a sentence (WCAG 1.4.1); the underline does. */
     text-decoration-line: underline;
+    text-decoration-thickness: 2px;
     text-underline-offset: 0.2em;
   }
 
   :focus-visible {
     outline: 3px solid var(--color-ink);
-    outline-offset: 2px;
+    outline-offset: 3px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -63,49 +63,110 @@
 }
 
 @layer components {
-  .sheet {
-    background: var(--color-paper);
-    border: 1px solid var(--color-rule);
-    border-radius: 4px;
-    padding: 1.25rem;
+  /* Highlighter colors. All of them keep black text above 9:1. */
+  .hl-violet {
+    --hl: #c8b6ff;
+  }
+  .hl-green {
+    --hl: #9df5a6;
+  }
+  .hl-pink {
+    --hl: #ffa8d2;
+  }
+  .hl-yellow {
+    --hl: #ffe94d;
+  }
+  .hl-blue {
+    --hl: #a3dcff;
+  }
+  .hl-orange {
+    --hl: #ffc48a;
   }
 
+  /* A highlighter stroke behind text: the subject's color inside an .hl-* scope, yellow elsewhere. */
   .marker {
-    background: linear-gradient(transparent 12%, var(--color-marker) 12%, var(--color-marker) 88%, transparent 88%);
-    padding-inline: 0.15em;
+    background: linear-gradient(
+      transparent 8%,
+      var(--hl, var(--color-marker)) 8%,
+      var(--hl, var(--color-marker)) 92%,
+      transparent 92%
+    );
+    padding-inline: 0.2em;
     box-decoration-break: clone;
   }
 
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.75rem;
-    padding: 0.5rem 1rem;
-    border-radius: 4px;
-    font-weight: 700;
-    background: var(--color-ink);
-    color: white;
+  .sheet {
+    background: var(--color-sheet);
+    border: 2px solid var(--color-ink);
+    border-radius: 18px;
+    box-shadow: 5px 5px 0 var(--color-ink);
+    padding: 1.25rem;
   }
-  .btn:hover {
-    background: var(--color-ink-dark);
-  }
-  .btn:disabled {
-    opacity: 0.6;
+  @media (min-width: 40rem) {
+    .sheet {
+      padding: 1.5rem;
+    }
   }
 
+  /* A sheet that needs checking: outlined in red, like a teacher's correction. */
+  .sheet-alert {
+    border-color: var(--color-margin);
+    box-shadow: 5px 5px 0 var(--color-margin);
+  }
+
+  /* The days left to an exam, like a sticker stuck on the page. */
+  .countdown {
+    display: inline-grid;
+    justify-items: center;
+    align-content: center;
+    min-width: 6.5rem;
+    padding: 0.5rem 0.75rem;
+    background: var(--hl, var(--color-marker));
+    border: 2px solid var(--color-ink);
+    border-radius: 16px;
+    box-shadow: 3px 3px 0 var(--color-ink);
+    rotate: -3deg;
+  }
+
+  .btn,
   .btn-quiet {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-height: 2.75rem;
-    padding: 0.5rem 1rem;
-    border-radius: 4px;
+    padding: 0.5rem 1.25rem;
+    border: 2px solid var(--color-ink);
+    border-radius: 999px;
     font-weight: 700;
     color: var(--color-ink);
-    border: 2px solid var(--color-ink);
-    background: var(--color-paper);
+    text-decoration: none;
+    transition:
+      translate 120ms ease-out,
+      box-shadow 120ms ease-out,
+      background-color 120ms ease-out;
+  }
+  .btn {
+    background: var(--color-marker);
+    box-shadow: 3px 3px 0 var(--color-ink);
+  }
+  .btn:hover {
+    translate: -1px -1px;
+    box-shadow: 4px 4px 0 var(--color-ink);
+  }
+  .btn:active {
+    translate: 2px 2px;
+    box-shadow: 1px 1px 0 var(--color-ink);
+  }
+  .btn:disabled {
+    opacity: 0.6;
+    translate: none;
+    box-shadow: 3px 3px 0 var(--color-ink);
+  }
+  .btn-quiet {
+    background: var(--color-sheet);
   }
   .btn-quiet:hover {
-    background: var(--color-grid);
+    background: var(--color-wash);
   }
 
   .field {
@@ -117,10 +178,10 @@
   .field select,
   .field textarea {
     font-weight: 400;
-    border: 1px solid var(--color-graphite);
-    border-radius: 4px;
-    padding: 0.5rem 0.625rem;
-    background: white;
+    border: 2px solid var(--color-ink);
+    border-radius: 12px;
+    padding: 0.5rem 0.75rem;
+    background: var(--color-sheet);
     min-height: 2.75rem;
     /* File inputs have a wide intrinsic size; without this they push narrow columns past 375 px. */
     min-width: 0;
@@ -132,10 +193,11 @@
     color: var(--color-graphite);
     border-bottom: 1px dashed var(--color-graphite);
   }
-  /* A note written against the notebook's red margin line: for problems with the student's data. */
+  /* For problems with the student's data: outlined in red, like a teacher's correction. */
   .notice {
-    border-left: 4px solid var(--color-margin);
-    background: white;
+    border: 2px solid var(--color-margin);
+    border-radius: 14px;
+    background: #fff4f2;
     padding: 0.75rem 1rem;
     max-width: 75ch;
   }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 import { termLabel } from "@/lib/labels";
 import type { Term } from "@/lib/schema";
+import { subjectColor } from "@/lib/subjectColor";
 import { useAppState } from "@/lib/useAppState";
 import { useToday } from "@/lib/useToday";
 
@@ -44,8 +45,8 @@ export function SubjectList() {
         <ul className="grid gap-2">
           {state.subjects.map((s) => (
             <li key={s.id}>
-              <Link href={`/materias/${s.id}`} className="grid font-bold">
-                {s.name}
+              <Link href={`/materias/${s.id}`} className="grid justify-items-start font-bold">
+                <span className={`hl-${subjectColor(state.subjects, s.id)} marker`}>{s.name}</span>
                 <span className="text-sm font-normal text-graphite">
                   {termLabel(s.term)}
                   {s.isExample ? ", ejemplo" : ""}
@@ -56,7 +57,7 @@ export function SubjectList() {
         </ul>
       )}
 
-      <form onSubmit={onSubmit} className="grid gap-3 border-t border-rule pt-4">
+      <form onSubmit={onSubmit} className="grid gap-3 border-t-2 border-dashed border-rule pt-4">
         <div className="field">
           <label htmlFor={`${id}-name`}>Nombre de la materia</label>
           <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} required />

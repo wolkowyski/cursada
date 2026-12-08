@@ -1,11 +1,14 @@
 import { formatShort } from "@/lib/dates";
 import { termLabel } from "@/lib/labels";
 import type { Subject } from "@/lib/schema";
+import type { Highlighter } from "@/lib/subjectColor";
 
-export function SubjectHeader({ subject }: { subject: Subject }) {
+export function SubjectHeader({ subject, color }: { subject: Subject; color: Highlighter }) {
   return (
     <header className="grid gap-3">
-      <h1 className="text-4xl font-extrabold text-ink">{subject.name}</h1>
+      <h1 className="text-4xl font-extrabold sm:text-5xl">
+        <span className={`hl-${color} marker`}>{subject.name}</span>
+      </h1>
       <p className="text-lg text-graphite">
         {termLabel(subject.term)}
         {subject.isExample ? ". Materia de ejemplo." : ""}

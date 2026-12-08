@@ -52,6 +52,16 @@ test("una materia de ejemplo carga sin errores y pasa axe", async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+test("confirmar el borrado de una materia pasa axe", async ({ page }) => {
+  await loadExamples(page);
+  await subjects(page)
+    .getByRole("link", { name: /Bases de Datos/ })
+    .click();
+  await page.getByRole("button", { name: "Borrar materia" }).click();
+  await expect(page.getByRole("button", { name: /Sí, borrar/ })).toBeVisible();
+  await expectAccessible(page);
+});
+
 // Lighthouse CI opens pages with no saved data; this checks the pages people actually come back to.
 for (const [name, path, heading] of [
   ["la principal", "/", "Tu cuatrimestre, semana por semana"],
