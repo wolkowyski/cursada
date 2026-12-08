@@ -10,7 +10,7 @@ import {
 import type { Term } from "@/lib/schema";
 import { DEFAULT_MODEL, ExtractError, extractWithClaude } from "@/server/extract";
 import { fixtureFor } from "@/server/fixtures";
-import type { ExtractContext } from "@/server/prompt";
+import type { ExtractContext } from "@/lib/prompt";
 import { rateLimit } from "@/server/rateLimit";
 
 // A long scanned PDF can take a while to read; Vercel's Hobby plan allows up to 300 s.

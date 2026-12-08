@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { buildSystemPrompt, buildUserText } from "./prompt";
+import { buildSystemPrompt, buildUserText } from "@/lib/prompt";
 
 test("the system prompt forbids invented dates and fixes the date format", () => {
   const prompt = buildSystemPrompt();

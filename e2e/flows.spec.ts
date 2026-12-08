@@ -1,5 +1,20 @@
 import { expect, test } from "@playwright/test";
-import { extraction, loadExamples, mockExtract, parcial, pdf, subjects } from "./helpers";
+import path from "node:path";
+import {
+  extraction,
+  fakeChromeAi,
+  loadExamples,
+  mockExtract,
+  parcial,
+  pdf,
+  subjects,
+  withoutChromeAi,
+} from "./helpers";
+
+// The flows below go through the server; one test at the end covers Chrome's built-in model.
+test.beforeEach(async ({ page }, testInfo) => {
+  if (!testInfo.title.includes("IA de Chrome")) await withoutChromeAi(page);
+});
 
 test("con la fecha demo, esta semana muestra el 1er parcial de Bases de Datos y sus unidades", async ({ page }) => {
   await loadExamples(page);
@@ -77,4 +92,28 @@ test("un límite de pedidos muestra su mensaje", async ({ page }) => {
   // Next.js adds its own route announcer with role="alert", so pick ours by its text.
   const alert = page.getByRole("alert").filter({ hasText: "Hubo demasiados pedidos seguidos." });
   await expect(alert).toContainText("5 min");
+});
+
+test("con la IA de Chrome, el PDF se lee en el navegador y no pasa por el servidor", async ({ page }) => {
+  await fakeChromeAi(page, extraction({ events: [{ ...parcial("2026-05-11"), originalText: "11/05/2026" }] }));
+  let serverCalls = 0;
+  await page.route("**/api/extract", async (route) => {
+    serverCalls++;
+    await route.abort();
+  });
+  await createSubject(page);
+  await expect(page.getByText(/Se lee en tu navegador con la IA de Chrome/)).toBeVisible();
+
+  await page
+    .getByLabel("Archivo: un PDF o hasta 5 fotos")
+    .setInputFiles(path.join(__dirname, "fixtures", "planificacion-fisica.pdf"));
+  await page.getByRole("button", { name: "Leer documento" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "Listo" })).toContainText("Lo leyó la IA de Chrome");
+  await expect(page.getByRole("table", { name: "Fechas de la materia" })).toContainText("11/05");
+  // pdf.js really pulled the text out of the PDF, in the browser, before prompting the model.
+  const prompts = await page.evaluate(() => JSON.stringify((window as unknown as { __prompts: unknown[] }).__prompts));
+  expect(prompts).toContain("1er parcial: 11/05/2026");
+  expect(prompts).toContain("Unidad II: Dinamica");
+  expect(serverCalls).toBe(0);
 });

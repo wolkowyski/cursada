@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { ExtractErrorCode } from "@/lib/extractContract";
 import { ExtractionSchema, type Extraction } from "@/lib/schema";
-import { buildSystemPrompt, buildUserText, type ExtractContext } from "./prompt";
+import { buildSystemPrompt, buildUserText, type ExtractContext } from "@/lib/prompt";
 
 export class ExtractError extends Error {
   constructor(readonly code: ExtractErrorCode) {

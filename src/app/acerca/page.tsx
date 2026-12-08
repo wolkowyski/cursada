@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buildSystemPrompt } from "@/server/prompt";
+import { AiStatus } from "@/components/AiStatus";
+import { buildSystemPrompt } from "@/lib/prompt";
 
 export const metadata: Metadata = { title: "Cómo funciona" };
 
@@ -24,8 +25,8 @@ export default function AboutPage() {
         </h2>
         <p>
           Cada cátedra publica sus fechas a su manera: una planificación en PDF, un programa analítico, un aviso en el
-          foro. Cursada lee esos documentos con un modelo de lenguaje (Claude, de Anthropic), saca las unidades, los
-          parciales, las entregas y los feriados, y los junta en una sola agenda del cuatrimestre.
+          foro. Cursada lee esos documentos con un modelo de lenguaje, saca las unidades, los parciales, las entregas y
+          los feriados, y los junta en una sola agenda del cuatrimestre.
         </p>
         <p>
           La vista &quot;Esta semana&quot; mira los próximos 7 días y la próxima evaluación de cada materia dentro de
@@ -34,6 +35,39 @@ export default function AboutPage() {
         <p>
           Si dos documentos dicen cosas distintas sobre la misma fecha, Cursada no elige por vos: te muestra las dos y
           decidís. Todo lo que el modelo extrae se puede corregir a mano.
+        </p>
+      </section>
+
+      <section id="ia" aria-labelledby="ia-titulo" className={sectionClass}>
+        <h2 id="ia-titulo" className={headingClass}>
+          Qué IA usa
+        </h2>
+        <p>
+          Cursada usa la IA que trae Google Chrome: <strong>Gemini Nano</strong>, un modelo chico que corre dentro de tu
+          computadora a través de la Prompt API de Chrome. No hace falta cuenta ni clave, no cuesta nada y el documento
+          no sale de tu computadora.
+        </p>
+        <AiStatus />
+        <h3 className="text-lg font-bold">Qué necesitás</h3>
+        <ul className="grid list-disc gap-2 pl-6">
+          <li>Google Chrome de escritorio, versión 148 o más nueva. En el celular y en otros navegadores no está.</li>
+          <li>Windows 10 u 11, macOS 13 o más nuevo, Linux, o una Chromebook Plus.</li>
+          <li>Una placa de video con más de 4 GB de memoria, o 16 GB de RAM y 4 núcleos.</li>
+          <li>
+            22 GB libres en el disco. La primera vez, Chrome descarga el modelo (varios GB) con una conexión sin límite
+            de datos; después funciona sin internet.
+          </li>
+        </ul>
+        <p>
+          Es un modelo chico: lee bien las planificaciones con un cronograma claro, pero se puede equivocar más que un
+          modelo grande. Por eso Cursada descarta cualquier fecha que no esté escrita en el documento, y conviene
+          revisar las fechas importantes.
+        </p>
+        <p>
+          Si el navegador no tiene la IA de Chrome, el documento va al servidor, que puede leerlo con Claude (de
+          Anthropic) si quien publica la app configura una clave de API, que es paga. Esta versión pública no tiene
+          clave: sin la IA de Chrome vas a ver una respuesta de ejemplo, avisada como tal. Las materias de ejemplo
+          funcionan en cualquier navegador.
         </p>
       </section>
 
@@ -46,14 +80,12 @@ export default function AboutPage() {
             Tus materias, fechas y correcciones se guardan solo en este navegador (en su almacenamiento local). No hay
             cuentas ni base de datos. Para pasarlas a otra compu, usá &quot;Exportar datos&quot; en la página principal.
           </li>
+          <li>Con la IA de Chrome, nada sale de tu navegador: ni el documento ni lo que se extrae.</li>
           <li>
-            Lo único que sale es el documento que subís, junto con el nombre de la materia, el cuatrimestre y la fecha
-            de hoy. Va a nuestro servidor y de ahí al modelo. El documento no se guarda: el servidor solo anota cuánto
-            tardó la lectura y cuántos tokens usó, sin el contenido.
-          </li>
-          <li>
-            Para frenar abusos, el servidor cuenta los pedidos por dirección IP durante 10 minutos, en memoria. Ese
-            conteo se borra solo.
+            Sin ella, sale el documento que subís, junto con el nombre de la materia, el cuatrimestre y la fecha de hoy.
+            Va a nuestro servidor y de ahí al modelo. El documento no se guarda: el servidor solo anota cuánto tardó la
+            lectura y cuántos tokens usó, sin el contenido. Para frenar abusos, cuenta los pedidos por dirección IP
+            durante 10 minutos, en memoria; ese conteo se borra solo.
           </li>
           <li>
             Le pedimos al modelo que no extraiga nombres de personas, correos ni teléfonos, así que los datos de los

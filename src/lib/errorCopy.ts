@@ -1,7 +1,9 @@
 import type { ExtractErrorCode } from "./extractContract";
 import type { PrepareError } from "./prepareUpload";
 
-export type UploadErrorCode = ExtractErrorCode | PrepareError | "offline";
+/** Errors of the in-browser reading with Chrome's built-in model. */
+export type DeviceUploadError = "no_text" | "device_too_long" | "device_failed";
+export type UploadErrorCode = ExtractErrorCode | PrepareError | DeviceUploadError | "offline";
 /** What the button next to the message does. */
 export type ErrorAction = "retry" | "paste" | "pick";
 
@@ -54,6 +56,21 @@ export const ERROR_COPY: Record<UploadErrorCode, { message: string; hint: string
   timeout: {
     message: "El documento tardó demasiado en leerse.",
     hint: "Probá de nuevo, o subí menos páginas.",
+    action: "retry",
+  },
+  no_text: {
+    message: "Este PDF no tiene texto: parece una imagen escaneada.",
+    hint: "Sacale fotos a las páginas importantes y subilas, o pegá el texto.",
+    action: "pick",
+  },
+  device_too_long: {
+    message: "Una parte del documento es demasiado larga para la IA de Chrome.",
+    hint: "Pegá solo la parte del cronograma y las unidades.",
+    action: "paste",
+  },
+  device_failed: {
+    message: "No se pudo usar la IA de Chrome.",
+    hint: "Si es la primera vez, Chrome tiene que descargar el modelo: dejá la pestaña abierta y probá de nuevo.",
     action: "retry",
   },
   offline: {

@@ -10,6 +10,9 @@ import { AppStoreProvider } from "@/lib/useAppState";
 import { MemoryStorage } from "@/test/memoryStorage";
 import { UploadPanel } from "./UploadPanel";
 
+const pdfPages = vi.hoisted(() => vi.fn(async (): Promise<string[]> => ["1er parcial: 11/05/2026"]));
+vi.mock("@/lib/pdfText", () => ({ pdfPages }));
+
 const extraction: Extraction = {
   subjectName: "Bases de Datos",
   units: [{ number: 1, title: "Introducción", topics: [], hours: null }],
@@ -114,5 +117,56 @@ describe("UploadPanel", () => {
     await user.type(screen.getByLabelText(/pegá el texto/i), "Cronograma");
     await user.click(screen.getByRole("button", { name: "Leer documento" }));
     expect(await screen.findByRole("status")).toHaveTextContent("respuesta de ejemplo");
+  });
+});
+
+/** Chrome's on-device model, answering every prompt with `answer`. */
+function chromeAi(answer: Extraction, availability = "available") {
+  const prompts: unknown[] = [];
+  const session = {
+    contextWindow: 20000,
+    prompt: async (input: unknown) => (prompts.push(input), JSON.stringify(answer)),
+    destroy: () => {},
+  };
+  vi.stubGlobal("LanguageModel", { availability: async () => availability, create: async () => session });
+  return prompts;
+}
+
+describe("UploadPanel with Chrome's built-in AI", () => {
+  test("says which AI will read the document", async () => {
+    chromeAi(extraction);
+    setup();
+    expect(await screen.findByText(/Se lee en tu navegador con la IA de Chrome/)).toBeInTheDocument();
+  });
+
+  test("without it, says the browser has no built-in AI", async () => {
+    setup();
+    expect(await screen.findByText(/Este navegador no tiene la IA de Chrome/)).toBeInTheDocument();
+  });
+
+  test("reads the PDF in the browser and never calls the server", async () => {
+    const prompts = chromeAi(extraction);
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const { store, user } = setup();
+    await screen.findByText(/Se lee en tu navegador/);
+    await user.upload(screen.getByLabelText(/archivo/i), pdf());
+    await user.click(screen.getByRole("button", { name: "Leer documento" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Listo: 1 unidad, 1 evento");
+    expect(screen.getByRole("status")).toHaveTextContent("Lo leyó la IA de Chrome");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(JSON.stringify(prompts[0])).toContain("11/05/2026");
+    expect(store.getSnapshot().state.subjects[0]?.events[0]?.date).toBe("2026-05-11");
+  });
+
+  test("a scanned PDF with no text says so", async () => {
+    chromeAi(extraction);
+    pdfPages.mockResolvedValueOnce(["", ""]);
+    const { user } = setup();
+    await screen.findByText(/Se lee en tu navegador/);
+    await user.upload(screen.getByLabelText(/archivo/i), pdf());
+    await user.click(screen.getByRole("button", { name: "Leer documento" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_COPY.no_text.message);
   });
 });

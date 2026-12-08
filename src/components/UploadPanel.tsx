@@ -4,16 +4,44 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { formatShort, todayIso } from "@/lib/dates";
 import { ERROR_COPY, type UploadErrorCode } from "@/lib/errorCopy";
 import type { ExtractResponse } from "@/lib/extractContract";
-import { prepareUpload, shrinkImage } from "@/lib/prepareUpload";
+import {
+  createDeviceSession,
+  DeviceError,
+  extractOnDevice,
+  getLanguageModel,
+  type DeviceErrorCode,
+  type DeviceInput,
+  type LanguageModelSession,
+} from "@/lib/onDevice";
+import { pdfPages } from "@/lib/pdfText";
+import { prepareUpload, shrinkImage, type PreparedUpload } from "@/lib/prepareUpload";
+import type { ExtractContext } from "@/lib/prompt";
 import type { Extraction } from "@/lib/schema";
 import { summarize } from "@/lib/storage";
 import { useAppState } from "@/lib/useAppState";
+import { useDeviceAvailability } from "@/lib/useDeviceAvailability";
+import { AiNotice } from "./AiNotice";
 
 type Phase =
   | { name: "idle" }
   | { name: "working"; stage: string }
-  | { name: "done"; extraction: Extraction; fixture: boolean }
+  | { name: "done"; extraction: Extraction; engine: Engine }
   | { name: "error"; code: UploadErrorCode; retryAfterSeconds?: number };
+
+/** Who read the document: Chrome's model on this computer, the model behind the server, or a stored example. */
+type Engine = "device" | "live" | "fixture";
+
+const DONE_NOTE: Record<Engine, string> = {
+  device: " Lo leyó la IA de Chrome en tu computadora: revisá las fechas contra el documento.",
+  live: "",
+  fixture: " Es una respuesta de ejemplo: el servidor no tiene configurada la clave del modelo.",
+};
+
+const DEVICE_ERROR: Record<DeviceErrorCode, UploadErrorCode> = {
+  unreadable: "unreadable",
+  too_large: "device_too_long",
+  no_text: "no_text",
+};
 
 const ACTION_LABEL = { retry: "Probar de nuevo", paste: "Pegar el texto", pick: "Elegir otro archivo" } as const;
 
@@ -30,6 +58,7 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const fileHintId = useId();
+  const availability = useDeviceAvailability();
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -37,16 +66,27 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
 
   async function read() {
     if (!subject) return;
-    const prepared = await prepareUpload(
-      files,
-      text,
-      { subjectName: subject.name, term: subject.term, today: todayIso() },
-      shrinkImage,
-    );
+    const api = getLanguageModel();
+    // Created before any await: Chrome only starts the first model download during a user gesture.
+    const sessionPromise =
+      api && availability && availability !== "unavailable"
+        ? createDeviceSession(api, (loaded) =>
+            setPhase({ name: "working", stage: `Descargando la IA de Chrome: ${Math.round(loaded * 100)} %` }),
+          )
+        : null;
+    sessionPromise?.catch(() => {});
+
+    const ctx: ExtractContext = { subjectName: subject.name, term: subject.term, today: todayIso() };
+    const prepared = await prepareUpload(files, text, ctx, shrinkImage);
     if (!prepared.ok) {
+      void sessionPromise?.then(
+        (session) => session.destroy(),
+        () => {},
+      );
       setPhase({ name: "error", code: prepared.error });
       return;
     }
+    if (sessionPromise) return readOnDevice(sessionPromise, prepared, ctx);
 
     setPhase({ name: "working", stage: "Subiendo el documento…" });
     timer.current = setTimeout(() => setPhase({ name: "working", stage: "Leyendo el documento…" }), READING_DELAY_MS);
@@ -67,7 +107,44 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
     }
     setPhase({ name: "working", stage: "Ordenando fechas…" });
     addExtraction(subject.id, body.extraction, prepared.source);
-    setPhase({ name: "done", extraction: body.extraction, fixture: body.mode === "fixture" });
+    setPhase({ name: "done", extraction: body.extraction, engine: body.mode });
+  }
+
+  async function readOnDevice(
+    sessionPromise: Promise<LanguageModelSession>,
+    prepared: Extract<PreparedUpload, { ok: true }>,
+    ctx: ExtractContext,
+  ) {
+    if (!subject) return;
+    setPhase({ name: "working", stage: "Preparando la IA de Chrome…" });
+    let session: LanguageModelSession;
+    try {
+      session = await sessionPromise;
+    } catch {
+      setPhase({ name: "error", code: "device_failed" });
+      return;
+    }
+    try {
+      const chosen = prepared.form.getAll("files").filter((f): f is File => f instanceof File);
+      const first = chosen[0];
+      const input: DeviceInput =
+        prepared.source.kind === "image"
+          ? { kind: "images", images: chosen }
+          : { kind: "text", pages: first ? await pdfPages(first) : [String(prepared.form.get("text") ?? "")] };
+      setPhase({ name: "working", stage: "Leyendo en tu navegador…" });
+      const extraction = await extractOnDevice(session, input, ctx, ({ part, parts }) =>
+        setPhase({
+          name: "working",
+          stage: parts > 1 ? `Leyendo en tu navegador: parte ${part} de ${parts}…` : "Leyendo en tu navegador…",
+        }),
+      );
+      addExtraction(subject.id, extraction, prepared.source);
+      setPhase({ name: "done", extraction, engine: "device" });
+    } catch (error) {
+      setPhase({ name: "error", code: error instanceof DeviceError ? DEVICE_ERROR[error.code] : "device_failed" });
+    } finally {
+      session.destroy();
+    }
   }
 
   function onSubmit(event: FormEvent) {
@@ -86,7 +163,7 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
     phase.name === "working"
       ? phase.stage
       : phase.name === "done"
-        ? `Listo: ${summarize(phase.extraction)}.${phase.fixture ? " Es una respuesta de ejemplo: el servidor no tiene configurada la clave del modelo." : ""}`
+        ? `Listo: ${summarize(phase.extraction)}.${DONE_NOTE[phase.engine]}`
         : "";
 
   return (
@@ -118,6 +195,7 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
         <button type="submit" className="btn justify-self-start" disabled={working}>
           Leer documento
         </button>
+        <AiNotice availability={availability} />
       </form>
 
       <p role="status" className="empty:hidden">

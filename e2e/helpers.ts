@@ -38,3 +38,30 @@ export async function mockExtract(page: Page, ...bodies: { status?: number; json
 }
 
 export const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 prueba") });
+
+/** Hides Chrome's built-in model so the page reads through the (mocked) server. */
+export async function withoutChromeAi(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "LanguageModel", { value: undefined, configurable: true });
+  });
+}
+
+/**
+ * Stands in for Chrome's built-in model with one that always gives `answer` and keeps every prompt
+ * in window.__prompts. The real model needs a GPU and a multi-GB download, which CI does not have.
+ */
+export async function fakeChromeAi(page: Page, answer: Extraction) {
+  await page.addInitScript((json) => {
+    const prompts: unknown[] = [];
+    Object.assign(window, { __prompts: prompts });
+    const session = {
+      contextWindow: 20000,
+      prompt: async (input: unknown) => (prompts.push(input), json),
+      destroy: () => {},
+    };
+    Object.defineProperty(window, "LanguageModel", {
+      configurable: true,
+      value: { availability: async () => "available", create: async () => session },
+    });
+  }, JSON.stringify(answer));
+}
