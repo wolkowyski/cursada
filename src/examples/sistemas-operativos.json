@@ -1,0 +1,468 @@
+{
+  "id": "ex-so",
+  "name": "Sistemas Operativos",
+  "term": {
+    "year": 2026,
+    "number": 2
+  },
+  "documents": [
+    {
+      "id": "so-doc",
+      "fileName": "Planificación 2026.pdf",
+      "kind": "pdf",
+      "addedAt": "2026-08-05T12:00:00.000Z",
+      "summary": "8 unidades, 16 eventos"
+    }
+  ],
+  "units": [
+    {
+      "number": 1,
+      "title": "Introducción",
+      "topics": [
+        "Concepto de sistema operativo y organización de la computadora",
+        "Llamadas al sistema",
+        "Estructura de los sistemas operativos y máquinas virtuales"
+      ],
+      "hours": 3,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 10
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 2,
+      "title": "Administración de memoria",
+      "topics": [
+        "Memoria principal: paginación y segmentación",
+        "Memoria virtual: paginación bajo demanda y reemplazo de páginas"
+      ],
+      "hours": 25.5,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 10
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 3,
+      "title": "Procesos",
+      "topics": [
+        "Planificación de procesos: FCFS, SJF, Round-Robin, prioridades",
+        "Hilos y procesos concurrentes",
+        "Exclusión mutua, semáforos y monitores",
+        "Bloqueos"
+      ],
+      "hours": 27,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 10
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 4,
+      "title": "Administración de archivos",
+      "topics": ["Archivos y directorios", "Administración y optimización del sistema de archivos"],
+      "hours": 4.5,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 10
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 5,
+      "title": "Entrada/Salida",
+      "topics": ["Hardware y software de E/S", "HDD y SSD", "RAID, NAS y SAN"],
+      "hours": 6,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 11
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 6,
+      "title": "Protección y seguridad",
+      "topics": ["Problemas y políticas de seguridad", "Diseño de sistemas operativos seguros"],
+      "hours": 12,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 11
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 7,
+      "title": "Sistemas de múltiples procesadores",
+      "topics": ["Multiprocesadores y multicomputadores", "Sistemas distribuidos", "Virtualización e hipervisores"],
+      "hours": 15,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 11
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 8,
+      "title": "Sistemas de tiempo real",
+      "topics": ["Kernel de tiempo real", "Planificación de CPU en tiempo real", "Sensores en tiempo real e IoT"],
+      "hours": 3,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 11
+        }
+      ],
+      "editedByHand": false
+    }
+  ],
+  "events": [
+    {
+      "id": "so-e1",
+      "kind": "otro",
+      "title": "Exámenes finales, 4.º llamado",
+      "sequence": null,
+      "date": "2026-09-08",
+      "originalText": "08 al 12/09",
+      "yearInferred": true,
+      "units": null,
+      "modality": null,
+      "page": 26,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 26
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e2",
+      "kind": "laboratorio",
+      "title": "Laboratorio integrador: entrega parcial de virtualización y archivos",
+      "sequence": null,
+      "date": "2026-10-06",
+      "originalText": "Martes 06/10",
+      "yearInferred": true,
+      "units": null,
+      "modality": null,
+      "page": 28,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 28
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e3",
+      "kind": "entrega_tp",
+      "title": "TPI: primera presentación del proyecto en video",
+      "sequence": null,
+      "date": "2026-10-06",
+      "originalText": "Martes 06/10",
+      "yearInferred": true,
+      "units": null,
+      "modality": null,
+      "page": 28,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 28
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e4",
+      "kind": "laboratorio",
+      "title": "Laboratorio integrador: entrega final de virtualización y archivos",
+      "sequence": null,
+      "date": "2026-10-13",
+      "originalText": "Martes 13/10",
+      "yearInferred": true,
+      "units": null,
+      "modality": null,
+      "page": 28,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 28
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e5",
+      "kind": "otro",
+      "title": "Exámenes finales, 5.º llamado",
+      "sequence": null,
+      "date": "2026-10-20",
+      "originalText": "Martes 20/10",
+      "yearInferred": true,
+      "units": null,
+      "modality": null,
+      "page": 29,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 29
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e6",
+      "kind": "parcial",
+      "title": "1er parcial globalizador",
+      "sequence": 1,
+      "date": "2026-10-23",
+      "originalText": "Viernes 23/10 - Sábado 24/10",
+      "yearInferred": true,
+      "units": [1, 2, 3],
+      "modality": "Oral en grupos",
+      "page": 29,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 29
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e7",
+      "kind": "laboratorio",
+      "title": "Laboratorio integrador: entrega parcial de contenedores",
+      "sequence": null,
+      "date": "2026-11-03",
+      "originalText": "Martes 03/11",
+      "yearInferred": true,
+      "units": null,
+      "modality": null,
+      "page": 29,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 29
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e8",
+      "kind": "laboratorio",
+      "title": "Laboratorio integrador: entrega final de contenedores",
+      "sequence": null,
+      "date": "2026-11-10",
+      "originalText": "Martes 10/11",
+      "yearInferred": true,
+      "units": null,
+      "modality": null,
+      "page": 30,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 30
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e9",
+      "kind": "laboratorio",
+      "title": "Laboratorio integrador: entrega parcial de seguridad",
+      "sequence": null,
+      "date": "2026-11-17",
+      "originalText": "Martes 17/11",
+      "yearInferred": true,
+      "units": null,
+      "modality": null,
+      "page": 31,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 31
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e10",
+      "kind": "entrega_tp",
+      "title": "TPI: video final del simulador funcionando",
+      "sequence": null,
+      "date": "2026-11-17",
+      "originalText": "Martes 17/11",
+      "yearInferred": true,
+      "units": null,
+      "modality": null,
+      "page": 31,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 31
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e11",
+      "kind": "laboratorio",
+      "title": "Laboratorio integrador: entrega final de seguridad",
+      "sequence": null,
+      "date": "2026-11-24",
+      "originalText": "Martes 24/11",
+      "yearInferred": true,
+      "units": null,
+      "modality": null,
+      "page": 32,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 32
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e12",
+      "kind": "entrega_tp",
+      "title": "Coloquios del TPI",
+      "sequence": null,
+      "date": "2026-12-01",
+      "originalText": "Martes 01/12",
+      "yearInferred": true,
+      "units": null,
+      "modality": null,
+      "page": 32,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 32
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e13",
+      "kind": "parcial",
+      "title": "2do parcial globalizador",
+      "sequence": 2,
+      "date": "2026-12-05",
+      "originalText": "Viernes 05/12",
+      "yearInferred": true,
+      "units": [4, 5, 7, 8],
+      "modality": null,
+      "page": 32,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 32
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e14",
+      "kind": "recuperatorio",
+      "title": "1er recuperatorio de los parciales globalizadores",
+      "sequence": 1,
+      "date": "2026-12-11",
+      "originalText": "Viernes 11/12",
+      "yearInferred": true,
+      "units": null,
+      "modality": null,
+      "page": 32,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 32
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "so-e15",
+      "kind": "recuperatorio",
+      "title": "2do recuperatorio de los parciales globalizadores",
+      "sequence": 2,
+      "date": "2027-02-26",
+      "originalText": "Viernes 26/02/27",
+      "yearInferred": false,
+      "units": null,
+      "modality": null,
+      "page": 33,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 33
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": true
+    },
+    {
+      "id": "so-e16",
+      "kind": "entrega_tp",
+      "title": "Última fecha para recuperar el TPI y el informe del laboratorio integrador",
+      "sequence": null,
+      "date": "2027-02-26",
+      "originalText": "Viernes 26/02/27",
+      "yearInferred": false,
+      "units": null,
+      "modality": null,
+      "page": 33,
+      "origins": [
+        {
+          "documentId": "so-doc",
+          "page": 33
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": true
+    }
+  ],
+  "pending": [],
+  "conflicts": [],
+  "passingRules": [
+    "Aprobación directa: 75 % de asistencia, TPI y laboratorio integrador aprobados con informes, y los 2 parciales (cuestionarios en la plataforma virtual) aprobados.",
+    "Puede haber coloquios para quienes aprueben los cuestionarios.",
+    "Cada evaluación tiene una oportunidad de recuperación; los trabajos solo se recuperan si se entregaron en plazo y tuvieron correcciones.",
+    "Aprobación de la cursada: 75 % de asistencia, TPI y laboratorio integrador aprobados con informes.",
+    "En cada fecha de recuperatorio se recupera solo uno de los parciales globalizadores.",
+    "La nota mínima de aprobación es 6."
+  ],
+  "isExample": true
+}

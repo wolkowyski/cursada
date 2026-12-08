@@ -1,0 +1,157 @@
+{
+  "id": "ex-an",
+  "name": "Análisis Numérico",
+  "term": {
+    "year": 2026,
+    "number": 1
+  },
+  "documents": [
+    {
+      "id": "an-doc",
+      "fileName": "Programa Análisis Numérico2024.pdf",
+      "kind": "pdf",
+      "addedAt": "2026-03-10T12:00:00.000Z",
+      "summary": "6 unidades, 3 pendientes"
+    }
+  ],
+  "units": [
+    {
+      "number": 1,
+      "title": "Números complejos",
+      "topics": [
+        "Formas de expresión y representación geométrica",
+        "Operaciones, potencia y raíz",
+        "Función de variable compleja"
+      ],
+      "hours": null,
+      "origins": [
+        {
+          "documentId": "an-doc",
+          "page": 1
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 2,
+      "title": "Transformada de Laplace",
+      "topics": [
+        "Propiedades básicas",
+        "Solución de ecuaciones diferenciales lineales",
+        "Convolución y función de transferencia",
+        "Polos, ceros y estabilidad"
+      ],
+      "hours": 16,
+      "origins": [
+        {
+          "documentId": "an-doc",
+          "page": 1
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 3,
+      "title": "Transformada de Fourier",
+      "topics": ["Propiedades y convolución", "Transformada discreta de Fourier", "Transformada Z"],
+      "hours": 14,
+      "origins": [
+        {
+          "documentId": "an-doc",
+          "page": 1
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 4,
+      "title": "Interpolación numérica",
+      "topics": ["Interpolación de Lagrange"],
+      "hours": 12,
+      "origins": [
+        {
+          "documentId": "an-doc",
+          "page": 1
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 5,
+      "title": "Derivación e integración numérica",
+      "topics": ["Derivación numérica", "Integración numérica"],
+      "hours": 15,
+      "origins": [
+        {
+          "documentId": "an-doc",
+          "page": 1
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 6,
+      "title": "Aproximación numérica",
+      "topics": [
+        "Resolución numérica de ecuaciones diferenciales",
+        "Métodos de Runge-Kutta",
+        "Métodos de Adams, BDF y predictor-corrector"
+      ],
+      "hours": 15,
+      "origins": [
+        {
+          "documentId": "an-doc",
+          "page": 1
+        }
+      ],
+      "editedByHand": false
+    }
+  ],
+  "events": [],
+  "pending": [
+    {
+      "id": "an-p1",
+      "kind": "parcial",
+      "description": "Instancias de evaluación (3 para aprobación directa, 2 para regularizar)",
+      "count": 3,
+      "origins": [
+        {
+          "documentId": "an-doc",
+          "page": 2
+        }
+      ]
+    },
+    {
+      "id": "an-p2",
+      "kind": "entrega_tp",
+      "description": "Entregas del portafolio",
+      "count": 3,
+      "origins": [
+        {
+          "documentId": "an-doc",
+          "page": 2
+        }
+      ]
+    },
+    {
+      "id": "an-p3",
+      "kind": "recuperatorio",
+      "description": "Recuperatorios de parciales (1 para aprobación directa, 3 para regularizar)",
+      "count": null,
+      "origins": [
+        {
+          "documentId": "an-doc",
+          "page": 2
+        }
+      ]
+    }
+  ],
+  "conflicts": [],
+  "passingRules": [
+    "Aprobación directa: 75 % de asistencia, 3 instancias de evaluación aprobadas y el portafolio con el 100 % de las entregas aprobadas.",
+    "Aprobación directa: una revisión por entrega desaprobada del portafolio y un solo recuperatorio de los parciales individuales.",
+    "Regularización: 75 % de asistencia, 2 instancias de evaluación y el portafolio con el 75 % de las entregas aprobadas.",
+    "Regularización: dos revisiones por entrega desaprobada y tres recuperatorios."
+  ],
+  "isExample": true
+}

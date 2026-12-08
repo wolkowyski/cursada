@@ -1,4 +1,11 @@
 import type { Subject } from "@/lib/schema";
+import analisisNumerico from "./analisis-numerico.json";
+import basesDeDatos from "./bases-de-datos.json";
+import sistemasOperativos from "./sistemas-operativos.json";
 
-/** Real subjects, extracted once and stored, for the demo and the eval. Filled in by the examples task. */
-export const EXAMPLES: Subject[] = [];
+/*
+  Three real subjects (UTN FRRe, Ingeniería en Sistemas), written by hand from their published
+  syllabi. They are the demo data and also the expected answers for the extraction eval. JSON
+  imports widen literal types, so the test file validates them against the schema instead.
+*/
+export const EXAMPLES = [basesDeDatos, sistemasOperativos, analisisNumerico] as Subject[];

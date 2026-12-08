@@ -1,0 +1,283 @@
+{
+  "id": "ex-bd",
+  "name": "Bases de Datos",
+  "term": {
+    "year": 2026,
+    "number": 1
+  },
+  "documents": [
+    {
+      "id": "bd-doc",
+      "fileName": "Nivel 3 PA 2026 Base de Datos.pdf",
+      "kind": "pdf",
+      "addedAt": "2026-03-10T12:00:00.000Z",
+      "summary": "8 unidades, 5 eventos, 2 pendientes"
+    }
+  ],
+  "units": [
+    {
+      "number": 1,
+      "title": "Introducción a las bases de datos – conceptos básicos",
+      "topics": [
+        "Funciones y ventajas de un SGBD",
+        "Niveles de abstracción e independencia de datos",
+        "Lenguajes de definición y manipulación de datos",
+        "Arquitectura del SGBD, administrador y usuarios"
+      ],
+      "hours": null,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 10
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 2,
+      "title": "Modelado de datos",
+      "topics": [
+        "Proceso de diseño de la base de datos",
+        "Diagramas entidad-relación",
+        "Restricciones de clave y de participación",
+        "Entidades débiles, jerarquías de clases y agregación"
+      ],
+      "hours": null,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 10
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 3,
+      "title": "Modelo relacional",
+      "topics": [
+        "Restricciones de integridad y de clave foránea en SQL",
+        "Del modelo ER al modelo relacional",
+        "Formas normales"
+      ],
+      "hours": null,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 11
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 4,
+      "title": "Álgebra relacional",
+      "topics": [
+        "Operaciones del álgebra relacional y extendida",
+        "Modificación de la base de datos",
+        "Cálculo relacional de tuplas y de dominios"
+      ],
+      "hours": null,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 12
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 5,
+      "title": "SQL",
+      "topics": [
+        "Estructura básica y operaciones sobre conjuntos",
+        "Funciones de agregación y valores nulos",
+        "Subconsultas anidadas y relaciones derivadas",
+        "Lenguaje de definición de datos"
+      ],
+      "hours": null,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 12
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 6,
+      "title": "Almacenamiento y acceso a los datos",
+      "topics": ["Almacenamiento local y en la nube", "Dispositivos y formas de almacenamiento", "Acceso a datos"],
+      "hours": null,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 13
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 7,
+      "title": "Gestión de transacciones y control de concurrencia",
+      "topics": ["Propiedades y administración de transacciones", "Control de concurrencia, bloqueos y recuperación"],
+      "hours": null,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 13
+        }
+      ],
+      "editedByHand": false
+    },
+    {
+      "number": 8,
+      "title": "Seguridad y privacidad en bases de datos",
+      "topics": ["Vulnerabilidades de seguridad", "Políticas de seguridad y privacidad"],
+      "hours": null,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 13
+        }
+      ],
+      "editedByHand": false
+    }
+  ],
+  "events": [
+    {
+      "id": "bd-e1",
+      "kind": "parcial",
+      "title": "1er parcial",
+      "sequence": 1,
+      "date": "2026-05-11",
+      "originalText": "11/05/2026",
+      "yearInferred": false,
+      "units": [1, 2, 3],
+      "modality": "Escrito",
+      "page": 20,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 20
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "bd-e2",
+      "kind": "parcial",
+      "title": "2do parcial",
+      "sequence": 2,
+      "date": "2026-06-25",
+      "originalText": "25/06/2026",
+      "yearInferred": false,
+      "units": [4, 5],
+      "modality": "Escrito",
+      "page": 21,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 21
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "bd-e3",
+      "kind": "entrega_tp",
+      "title": "Entrega del trabajo final",
+      "sequence": null,
+      "date": "2026-07-06",
+      "originalText": "06/07/2026",
+      "yearInferred": false,
+      "units": null,
+      "modality": null,
+      "page": 21,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 21
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "bd-e4",
+      "kind": "recuperatorio",
+      "title": "1er recuperatorio",
+      "sequence": 1,
+      "date": "2026-07-13",
+      "originalText": "13/07/2026",
+      "yearInferred": false,
+      "units": null,
+      "modality": null,
+      "page": 21,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 21
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    },
+    {
+      "id": "bd-e5",
+      "kind": "entrega_tp",
+      "title": "Defensa del trabajo final",
+      "sequence": null,
+      "date": "2026-07-13",
+      "originalText": "13/07/2026",
+      "yearInferred": false,
+      "units": null,
+      "modality": null,
+      "page": 21,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 21
+        }
+      ],
+      "editedByHand": false,
+      "outsideTerm": false
+    }
+  ],
+  "pending": [
+    {
+      "id": "bd-p1",
+      "kind": "recuperatorio",
+      "description": "Segunda instancia de recuperatorio de parciales (el documento menciona dos instancias)",
+      "count": 1,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 18
+        }
+      ]
+    },
+    {
+      "id": "bd-p2",
+      "kind": "otro",
+      "description": "Cuestionario de evaluación de unidades, con 2 oportunidades",
+      "count": 1,
+      "origins": [
+        {
+          "documentId": "bd-doc",
+          "page": 18
+        }
+      ]
+    }
+  ],
+  "conflicts": [],
+  "passingRules": [
+    "Aprobación directa: 75 % de asistencia y el 100 % de las evaluaciones aprobadas con 6 o más (2 parciales, cuestionario y trabajo práctico integrador grupal).",
+    "Aprobación directa: un único recuperatorio si no se aprobó uno de los parciales.",
+    "Aprobación de la cursada: 75 % de asistencia y al menos el 75 % de las evaluaciones aprobadas, incluidos los 2 parciales.",
+    "Para la cursada, los parciales desaprobados se recuperan en dos instancias, según el cronograma.",
+    "El trabajo práctico grupal se puede corregir hasta una fecha límite."
+  ],
+  "isExample": true
+}
