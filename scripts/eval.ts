@@ -15,6 +15,7 @@
      the file names the examples record.
 */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { format, resolveConfig } from "prettier";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { EXAMPLES } from "@/examples";
@@ -137,7 +138,9 @@ async function saveSection(model: string, section: string) {
   }
   const next = upsertSection(current, model, section);
   await mkdir(path.dirname(RESULTS_FILE), { recursive: true });
-  await writeFile(RESULTS_FILE, next);
+  // Formatted like the rest of the repo, so `prettier --check` in CI passes right after a run.
+  const options = await resolveConfig(RESULTS_FILE);
+  await writeFile(RESULTS_FILE, await format(next, { ...options, filepath: RESULTS_FILE }));
 }
 
 main().catch((error: unknown) => {
