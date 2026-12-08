@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { deviceAvailability, type DeviceAvailability } from "./onDevice";
+import { deviceAvailability, type DeviceAvailability } from "./deviceModel";
 
 /** Whether this browser can run Chrome's built-in model. Null until checked, which only the browser can do. */
 export function useDeviceAvailability(): DeviceAvailability | null {

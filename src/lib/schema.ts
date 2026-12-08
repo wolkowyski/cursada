@@ -1,4 +1,7 @@
-import { z } from "zod";
+import { z } from "zod/mini";
+
+// zod/mini rather than the full zod: these schemas validate saved data on every page load, and the
+// full library is not tree-shakable, so it added ~32 KB to the first download of every page.
 
 export const EVENT_KINDS = [
   "parcial",
@@ -15,41 +18,41 @@ export type EventKind = (typeof EVENT_KINDS)[number];
 /** Kinds that count as something to study for in the "this week" view. */
 export const EVALUATION_KINDS: readonly EventKind[] = ["parcial", "recuperatorio", "entrega_tp", "final"];
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected an ISO date (YYYY-MM-DD)");
+const isoDate = z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/, "Expected an ISO date (YYYY-MM-DD)"));
 
 const ExtractedUnitSchema = z.object({
-  number: z.number().int(),
+  number: z.int(),
   title: z.string(),
   topics: z.array(z.string()),
-  hours: z.number().nullable(),
+  hours: z.nullable(z.number()),
 });
 
 const ExtractedEventSchema = z.object({
   kind: z.enum(EVENT_KINDS),
   title: z.string(),
   /** "1er parcial" -> 1. Null when the document does not number it. */
-  sequence: z.number().int().nullable(),
+  sequence: z.nullable(z.int()),
   /** Null when the document does not give a date. Never guessed. */
-  date: isoDate.nullable(),
+  date: z.nullable(isoDate),
   /** The date exactly as the document wrote it, so a person can check it. */
   originalText: z.string(),
   /** True when the year was not written and came from the term the student picked. */
   yearInferred: z.boolean(),
   /** Unit numbers this evaluation covers, only when the document says so. */
-  units: z.array(z.number().int()).nullable(),
-  modality: z.string().nullable(),
-  page: z.number().int().nullable(),
+  units: z.nullable(z.array(z.int())),
+  modality: z.nullable(z.string()),
+  page: z.nullable(z.int()),
 });
 
 const ExtractedPendingSchema = z.object({
   kind: z.enum(EVENT_KINDS),
   description: z.string(),
-  count: z.number().int().nullable(),
+  count: z.nullable(z.int()),
 });
 
 /** What the model returns. Also the structured-output schema sent to the API. */
 export const ExtractionSchema = z.object({
-  subjectName: z.string().nullable(),
+  subjectName: z.nullable(z.string()),
   units: z.array(ExtractedUnitSchema),
   events: z.array(ExtractedEventSchema),
   pending: z.array(ExtractedPendingSchema),
@@ -57,16 +60,16 @@ export const ExtractionSchema = z.object({
 });
 export type Extraction = z.infer<typeof ExtractionSchema>;
 
-const OriginSchema = z.object({ documentId: z.string(), page: z.number().int().nullable() });
+const OriginSchema = z.object({ documentId: z.string(), page: z.nullable(z.int()) });
 export type Origin = z.infer<typeof OriginSchema>;
 
 const TermSchema = z.object({
-  year: z.number().int(),
+  year: z.int(),
   number: z.union([z.literal(1), z.literal(2), z.literal("anual")]),
 });
 export type Term = z.infer<typeof TermSchema>;
 
-const StoredEventSchema = ExtractedEventSchema.extend({
+const StoredEventSchema = z.extend(ExtractedEventSchema, {
   id: z.string(),
   origins: z.array(OriginSchema),
   editedByHand: z.boolean(),
@@ -74,20 +77,20 @@ const StoredEventSchema = ExtractedEventSchema.extend({
 });
 export type StoredEvent = z.infer<typeof StoredEventSchema>;
 
-const StoredUnitSchema = ExtractedUnitSchema.extend({
+const StoredUnitSchema = z.extend(ExtractedUnitSchema, {
   origins: z.array(OriginSchema),
   editedByHand: z.boolean(),
 });
 export type StoredUnit = z.infer<typeof StoredUnitSchema>;
 
-const PendingSchema = ExtractedPendingSchema.extend({ id: z.string(), origins: z.array(OriginSchema) });
+const PendingSchema = z.extend(ExtractedPendingSchema, { id: z.string(), origins: z.array(OriginSchema) });
 export type Pending = z.infer<typeof PendingSchema>;
 
 const ConflictSchema = z.object({
   id: z.string(),
   target: z.discriminatedUnion("type", [
     z.object({ type: z.literal("event"), eventId: z.string() }),
-    z.object({ type: z.literal("unit"), number: z.number().int() }),
+    z.object({ type: z.literal("unit"), number: z.int() }),
   ]),
   field: z.enum(["date", "title", "units"]),
   current: z.string(),

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -61,7 +61,7 @@ describe("UploadPanel", () => {
     await user.upload(screen.getByLabelText(/archivo/i), pdf());
     await user.click(screen.getByRole("button", { name: "Leer documento" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Listo: 1 unidad, 1 evento");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Listo: 1 unidad, 1 evento"));
     expect(screen.getByRole("list", { name: "Lo que se encontró" })).toHaveTextContent("1er parcial");
     expect(store.getSnapshot().state.subjects[0]?.documents[0]?.fileName).toBe("planificacion.pdf");
   });
@@ -89,7 +89,7 @@ describe("UploadPanel", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_COPY.offline.message);
     await user.click(screen.getByRole("button", { name: "Probar de nuevo" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Listo");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Listo"));
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -118,7 +118,7 @@ describe("UploadPanel", () => {
     const { user } = setup();
     await user.type(screen.getByLabelText(/pegá el texto/i), "Cronograma");
     await user.click(screen.getByRole("button", { name: "Leer documento" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("respuesta de ejemplo");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("respuesta de ejemplo"));
   });
 });
 
@@ -155,7 +155,7 @@ describe("UploadPanel with Chrome's built-in AI", () => {
     await user.upload(screen.getByLabelText(/archivo/i), pdf());
     await user.click(screen.getByRole("button", { name: "Leer documento" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Listo: 1 unidad, 1 evento");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Listo: 1 unidad, 1 evento"));
     expect(screen.getByRole("status")).toHaveTextContent("Lo leyó la IA de Chrome");
     expect(fetch).not.toHaveBeenCalled();
     expect(JSON.stringify(prompts[0])).toContain("11/05/2026");
@@ -168,7 +168,7 @@ describe("UploadPanel with Chrome's built-in AI", () => {
     expect(await screen.findByText(/Hasta 20 MB/)).toBeInTheDocument();
     await user.upload(screen.getByLabelText(/archivo/i), pdf(4.5 * 1024 * 1024));
     await user.click(screen.getByRole("button", { name: "Leer documento" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Listo");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Listo"));
   });
 
   test("a scanned PDF with no text says so", async () => {

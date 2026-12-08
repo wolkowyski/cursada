@@ -37,6 +37,26 @@ function sdkError<T extends object>(errorClass: { prototype: T }, status?: numbe
 }
 
 describe("extractWithClaude", () => {
+  test("asks for structured output with the extraction schema, nulls allowed only where declared", async () => {
+    const { parse, calls } = sequence(result({}));
+    await extractWithClaude(input, { parse, model: "claude-opus-5-5" });
+    const format = (calls[0] as { output_config: { format: { schema: Record<string, unknown> } } }).output_config
+      .format;
+    const schema = format.schema as {
+      required: string[];
+      additionalProperties: boolean;
+      properties: { events: { items: { required: string[]; properties: Record<string, unknown> } } };
+    };
+    expect(schema.required).toEqual(["subjectName", "units", "events", "pending", "passingRules"]);
+    expect(schema.additionalProperties).toBe(false);
+    const event = schema.properties.events.items;
+    expect(event.required).toContain("date");
+    expect(event.properties.date).toEqual({
+      anyOf: [{ type: "string", description: expect.stringContaining("pattern") as unknown }, { type: "null" }],
+    });
+    expect(event.properties.kind).toEqual({ enum: expect.arrayContaining(["parcial", "final"]) });
+  });
+
   test("retries once when the first answer does not validate", async () => {
     const { parse, calls } = sequence(result({ parsed_output: null }), result({}));
     const out = await extractWithClaude(input, { parse, model: "claude-opus-5-5" });

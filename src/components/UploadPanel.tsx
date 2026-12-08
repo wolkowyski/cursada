@@ -7,12 +7,11 @@ import { DEVICE_MAX_BYTES, MAX_TOTAL_BYTES, type ExtractResponse } from "@/lib/e
 import {
   createDeviceSession,
   DeviceError,
-  extractOnDevice,
   getLanguageModel,
   type DeviceErrorCode,
-  type DeviceInput,
   type LanguageModelSession,
-} from "@/lib/onDevice";
+} from "@/lib/deviceModel";
+import type { DeviceInput } from "@/lib/onDevice";
 import { pdfPages } from "@/lib/pdfText";
 import { prepareUpload, shrinkImage, type PreparedUpload } from "@/lib/prepareUpload";
 import type { ExtractContext } from "@/lib/prompt";
@@ -139,6 +138,8 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
           ? { kind: "images", images: chosen }
           : { kind: "text", pages: first ? await pdfPages(first) : [String(prepared.form.get("text") ?? "")] };
       setPhase({ name: "working", stage: "Leyendo en tu navegador…" });
+      // Loaded on demand, like pdf.js: the reader and its schemas are only needed once there is a file.
+      const { extractOnDevice } = await import("@/lib/onDevice");
       const extraction = await extractOnDevice(session, input, ctx, ({ part, parts }) =>
         setPhase({
           name: "working",

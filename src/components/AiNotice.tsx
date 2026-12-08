@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { DeviceAvailability } from "@/lib/onDevice";
+import type { DeviceAvailability } from "@/lib/deviceModel";
 
 /** One line under the upload form saying which AI will read the document, and at what cost. */
 export function AiNotice({ availability }: { availability: DeviceAvailability | null }) {

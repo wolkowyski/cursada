@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { describeTerm, type ExtractContext } from "./prompt";
 import { ExtractionSchema, type Extraction } from "./schema";
+import { DeviceError, type LanguageModelSession } from "./deviceModel";
 
 /*
   Reading on the student's own computer with the model Chrome ships (Gemini Nano, through the
@@ -16,70 +17,10 @@ import { ExtractionSchema, type Extraction } from "./schema";
      and dates, units and topics the text never wrote are dropped.
 */
 
-export type DeviceAvailability = "unavailable" | "downloadable" | "downloading" | "available";
-
-export type LanguageModelSession = {
-  prompt(input: string | unknown[], options?: { responseConstraint?: object; signal?: AbortSignal }): Promise<string>;
-  clone?(): Promise<LanguageModelSession>;
-  destroy(): void;
-  contextWindow?: number;
-};
-
-export type LanguageModelApi = {
-  availability(options?: object): Promise<DeviceAvailability>;
-  create(options?: object): Promise<LanguageModelSession>;
-};
+// Re-exported so the reader and its tests have one entry point; the UI imports deviceModel directly.
+export * from "./deviceModel";
 
 export type DeviceInput = { kind: "text"; pages: string[] } | { kind: "images"; images: Blob[] };
-export type DeviceErrorCode = "unreadable" | "too_large" | "no_text";
-
-export class DeviceError extends Error {
-  constructor(readonly code: DeviceErrorCode) {
-    super(code);
-    this.name = "DeviceError";
-  }
-}
-
-const EXPECTED_IO = {
-  expectedInputs: [{ type: "text", languages: ["es"] }, { type: "image" }],
-  expectedOutputs: [{ type: "text", languages: ["es"] }],
-};
-
-/** Chrome's LanguageModel global, when this browser has one. */
-export function getLanguageModel(): LanguageModelApi | null {
-  const api = (globalThis as { LanguageModel?: LanguageModelApi }).LanguageModel;
-  return api ?? null;
-}
-
-export async function deviceAvailability(
-  api: LanguageModelApi | null = getLanguageModel(),
-): Promise<DeviceAvailability> {
-  if (!api) return "unavailable";
-  try {
-    return await api.availability(EXPECTED_IO);
-  } catch {
-    return "unavailable";
-  }
-}
-
-/**
- * Creates the session, downloading the model the first time. Call it straight from the click
- * handler: Chrome only starts a download while the page has a fresh user gesture. The instructions
- * go with each request, since the two passes ask different things.
- */
-export function createDeviceSession(
-  api: LanguageModelApi,
-  onDownload?: (loaded: number) => void,
-): Promise<LanguageModelSession> {
-  return api.create({
-    ...EXPECTED_IO,
-    monitor(monitor: EventTarget) {
-      monitor.addEventListener("downloadprogress", (event) =>
-        onDownload?.((event as Event & { loaded: number }).loaded),
-      );
-    },
-  });
-}
 
 // What the small model is asked for. Classes are left out on purpose: in a schedule table they
 // outnumber the evaluations twenty to one, and the model ends up labelling everything a class.

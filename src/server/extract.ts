@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import type { ZodType } from "zod";
 import type { ExtractErrorCode } from "@/lib/extractContract";
 import { ExtractionSchema, type Extraction } from "@/lib/schema";
 import { buildSystemPrompt, buildUserText, type ExtractContext } from "@/lib/prompt";
@@ -40,7 +41,9 @@ function buildParams(input: ExtractInput, model: string) {
         content: [...input.blocks, { type: "text" as const, text: buildUserText(input.ctx) }],
       },
     ],
-    output_config: { format: zodOutputFormat(ExtractionSchema) },
+    // The schema is zod/mini (see schema.ts); the helper is typed for full zod but only calls
+    // toJSONSchema and parse, which mini schemas share. extract.test.ts checks the schema it sends.
+    output_config: { format: zodOutputFormat(ExtractionSchema as unknown as ZodType<Extraction>) },
     ...(SERVER_FALLBACK_MODELS.has(model)
       ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
       : {}),
