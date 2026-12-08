@@ -51,3 +51,32 @@ test("una materia de ejemplo carga sin errores y pasa axe", async ({ page }) => 
   await expectAccessible(page);
   expect(errors).toEqual([]);
 });
+
+// Lighthouse CI opens pages with no saved data; this checks the pages people actually come back to.
+for (const [name, path, heading] of [
+  ["la principal", "/", "Tu cuatrimestre, semana por semana"],
+  ["una materia", "/materias/ex-bd", "Bases de Datos"],
+] as const) {
+  test(`${name} con datos guardados no se mueve al cargar`, async ({ page }) => {
+    await loadExamples(page);
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+    await expect(page.getByRole("contentinfo")).toBeAttached();
+    const shift = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let total = 0;
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries() as (PerformanceEntry & {
+              value: number;
+              hadRecentInput: boolean;
+            })[]) {
+              if (!entry.hadRecentInput) total += entry.value;
+            }
+          }).observe({ type: "layout-shift", buffered: true });
+          setTimeout(() => resolve(total), 500);
+        }),
+    );
+    expect(shift).toBeLessThan(0.01);
+  });
+}

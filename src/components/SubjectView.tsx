@@ -31,7 +31,9 @@ export function SubjectView({ subjectId }: { subjectId: string }) {
   }, [editingId]);
 
   if (!subject) {
-    if (!hydrated) return <main id="contenido" className="mx-auto w-full max-w-6xl px-4 py-8" />;
+    // A full screen tall until the saved data is read, so the footer starts below the fold and does
+    // not jump down when the subject appears (Lighthouse measured that shift; see docs/AUDIT.md).
+    if (!hydrated) return <main id="contenido" className="mx-auto min-h-dvh w-full max-w-6xl px-4 py-8" />;
     return (
       <main id="contenido" className="mx-auto grid w-full max-w-6xl gap-3 px-4 py-8">
         <h1 className="text-4xl font-extrabold text-ink">No encontramos esa materia</h1>

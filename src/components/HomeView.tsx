@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { EXAMPLES } from "@/examples";
 import { useAppState } from "@/lib/useAppState";
+import { useHydrated } from "@/lib/useHydrated";
 import { useToday } from "@/lib/useToday";
 import { Agenda } from "./Agenda";
 import { BackupControls } from "./BackupControls";
@@ -16,6 +17,7 @@ export const DEFAULT_DEMO_DATE = "2026-05-04";
 
 export function HomeView() {
   const { state } = useAppState();
+  const hydrated = useHydrated();
   const [demoDate, setDemoDate] = useState(DEFAULT_DEMO_DATE);
   const realToday = useToday();
   const hasExamples = state.subjects.some((s) => s.isExample);
@@ -32,18 +34,25 @@ export function HomeView() {
         </p>
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <main id="contenido" className="grid gap-6">
-          {hasExamples && <DemoDateControl value={demoDate} onChange={setDemoDate} />}
-          <ThisWeek subjects={state.subjects} today={today} />
-          <Agenda subjects={state.subjects} />
-        </main>
-        <aside aria-label="Tus materias" className="grid gap-6">
-          <SubjectList />
-          {!hasExamples && <ExamplesButton examples={EXAMPLES} />}
-          <BackupControls />
-        </aside>
-      </div>
+      {/* The server cannot see the saved data. An empty agenda sent from here would be replaced on load
+          and push everything down (Lighthouse measured a layout shift of 0.46), so this part waits for the
+          browser, holding a screen's height so the footer does not jump either. */}
+      {!hydrated ? (
+        <main id="contenido" className="min-h-dvh" />
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+          <main id="contenido" className="grid gap-6">
+            {hasExamples && <DemoDateControl value={demoDate} onChange={setDemoDate} />}
+            <ThisWeek subjects={state.subjects} today={today} />
+            <Agenda subjects={state.subjects} />
+          </main>
+          <aside aria-label="Tus materias" className="grid gap-6">
+            <SubjectList />
+            {!hasExamples && <ExamplesButton examples={EXAMPLES} />}
+            <BackupControls />
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
