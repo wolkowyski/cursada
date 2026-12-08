@@ -34,7 +34,7 @@ export function buildSystemPrompt(): string {
   return SYSTEM_PROMPT;
 }
 
-function describeTerm(term: Term): string {
+export function describeTerm(term: Term): string {
   if (term.number === "anual") return `materia anual de ${term.year}`;
   return `${term.number}.º cuatrimestre de ${term.year}`;
 }

@@ -2,10 +2,12 @@ import { describe, expect, test } from "vitest";
 import type { Extraction } from "./schema";
 import {
   chunkPages,
+  dateBlocks,
   DeviceError,
   deviceAvailability,
   extractOnDevice,
   guardDates,
+  guardUnits,
   mergeExtractions,
   type LanguageModelApi,
   type LanguageModelSession,
@@ -32,8 +34,10 @@ function event(date: string | null, overrides: Partial<Extraction["events"][numb
   };
 }
 
+const HANG = Symbol("hang");
+
 /** A stand-in for Chrome's session: records prompts and answers from a script. */
-function fakeSession(answers: (string | Error | DOMException)[], contextWindow = 20000) {
+function fakeSession(answers: (string | Error | DOMException | typeof HANG)[], contextWindow = 20000) {
   const prompts: unknown[] = [];
   const options: unknown[] = [];
   let destroyed = 0;
@@ -44,6 +48,11 @@ function fakeSession(answers: (string | Error | DOMException)[], contextWindow =
       options.push(opts);
       const next = answers.shift();
       if (next === undefined) throw new Error("no scripted answer");
+      // Like the real model stuck in a loop: only the abort signal ends it.
+      if (next === HANG)
+        return new Promise<string>((_, reject) =>
+          opts?.signal?.addEventListener("abort", () => reject(new DOMException("timed out", "TimeoutError"))),
+        );
       if (typeof next !== "string") throw next;
       return next;
     },
@@ -138,26 +147,259 @@ describe("mergeExtractions", () => {
   });
 });
 
-describe("extractOnDevice", () => {
-  const answer = (e: Extraction) => JSON.stringify(e);
-
-  test("sends the document with the Spanish instructions and a JSON schema, and validates the answer", async () => {
-    const fake = fakeSession([answer(extraction({ events: [event("2026-05-11")] }))]);
-    const result = await extractOnDevice(fake.session, { kind: "text", pages: ["Parcial 11/05"] }, ctx);
-    expect(result.events[0]?.date).toBe("2026-05-11");
-    expect(JSON.stringify(fake.prompts[0])).toContain("Parcial 11/05");
-    expect(JSON.stringify(fake.prompts[0])).toContain("Materia: Física I");
-    expect(fake.options[0]).toHaveProperty("responseConstraint.type", "object");
+describe("dateBlocks", () => {
+  test("keeps each line with a date and the lines under it, until the next date", () => {
+    const pages = [
+      "Cronograma\nTodos 11/05/2026 / 1°P-\n8\n1° Examen Parcial-Unid I, II y\nIII RA1\nTodos 14/05/2026 / 13-8 Unidad IV",
+    ];
+    expect(dateBlocks(pages)).toEqual([
+      "Todos 11/05/2026 / 1°P- 8 1° Examen Parcial-Unid I, II y III RA1",
+      "Todos 14/05/2026 / 13-8 Unidad IV",
+    ]);
   });
 
-  test("throws out dates the document does not contain", async () => {
-    const fake = fakeSession([answer(extraction({ events: [event("2026-05-12")] }))]);
-    const result = await extractOnDevice(fake.session, { kind: "text", pages: ["Parcial 11/05"] }, ctx);
+  test("joins a date range split over two lines", () => {
+    expect(dateBlocks(["Viernes 23/10 -\nSábado 24/10\nClase 19\n1er Parcial Globalizador"])).toEqual([
+      "Viernes 23/10 - Sábado 24/10 Clase 19 1er Parcial Globalizador",
+    ]);
+  });
+
+  test("finds dates written with the month's name and skips numbers that are not dates", () => {
+    expect(dateBlocks(["Aula 2.1\nRA 1-2 y 3\nEntrega del TP el 3 de junio"])).toEqual([
+      "Entrega del TP el 3 de junio",
+    ]);
+  });
+
+  test("stops a block after a few lines", () => {
+    const block = dateBlocks([["Martes 06/10", ...Array.from({ length: 20 }, (_, i) => `línea ${i}`)].join("\n")]);
+    expect(block).toHaveLength(1);
+    expect(block[0]).not.toContain("línea 10");
+  });
+});
+
+describe("guardUnits", () => {
+  const unit = (number: number) => ({ number, title: `U${number}`, topics: [], hours: null });
+
+  test("keeps units the text names, in Arabic or Roman numerals", () => {
+    const source = "Unidad 1: Números complejos\nUnidad   IV . Interpolación\nUNIDAD N° 6";
+    expect(guardUnits([unit(1), unit(4), unit(6)], source).map((u) => u.number)).toEqual([1, 4, 6]);
+  });
+
+  test("drops a unit the text never names, and topics it never writes", () => {
+    const source = "Unidad 1: Cinemática. Movimiento rectilíneo uniforme.";
+    const guarded = guardUnits(
+      [{ ...unit(1), topics: ["Movimiento  rectilíneo uniforme", "Leyes de Newton"] }, unit(2)],
+      source,
+    );
+    expect(guarded).toEqual([{ ...unit(1), topics: ["Movimiento  rectilíneo uniforme"] }]);
+  });
+});
+
+describe("extractOnDevice", () => {
+  const events = (list: object[]) => JSON.stringify({ events: list });
+  const details = (overrides: object = {}) =>
+    JSON.stringify({ units: [], pending: [], passingRules: [], ...overrides });
+  const deviceEvent = (overrides: object = {}) => ({
+    kind: "parcial",
+    title: "1er parcial",
+    sequence: 1,
+    date: "2026-05-11",
+    originalText: "1er parcial: 11/05/2026",
+    units: [1, 2],
+    ...overrides,
+  });
+
+  test("reads the dated lines for events and the whole text for units, pending items and rules", async () => {
+    const fake = fakeSession([
+      events([deviceEvent()]),
+      details({
+        units: [{ number: 1, title: "Intro", topics: [] }],
+        pending: [{ kind: "entrega_tp", description: "Portafolio", count: 3 }],
+        passingRules: ["75 % de asistencia"],
+      }),
+    ]);
+    const pages = ["Unidad 1: Intro\nCondiciones: 75 % de asistencia", "1er parcial: 11/05/2026 (unidades 1 y 2)"];
+    const result = await extractOnDevice(fake.session, { kind: "text", pages }, ctx);
+
+    expect(result.events).toEqual([
+      {
+        kind: "parcial",
+        title: "1er parcial",
+        sequence: 1,
+        date: "2026-05-11",
+        originalText: "1er parcial: 11/05/2026",
+        yearInferred: false,
+        units: [1, 2],
+        modality: null,
+        page: null,
+      },
+    ]);
+    expect(result.units).toEqual([{ number: 1, title: "Intro", topics: [], hours: null }]);
+    expect(result.pending).toEqual([{ kind: "entrega_tp", description: "Portafolio", count: 3 }]);
+    expect(result.passingRules).toEqual(["75 % de asistencia"]);
+    // The events pass only sees the dated line; both say which subject and term it is.
+    expect(String(fake.prompts[0])).toContain("1er parcial: 11/05/2026 (unidades 1 y 2)");
+    expect(String(fake.prompts[0])).not.toContain("Unidad 1: Intro");
+    expect(String(fake.prompts[0])).toContain("1.º cuatrimestre de 2026");
+    expect(String(fake.prompts[1])).toContain("Unidad 1: Intro");
+    expect(fake.options[0]).toHaveProperty("responseConstraint.properties.events");
+    expect(fake.options[1]).toHaveProperty("responseConstraint.properties.units");
+  });
+
+  test("marks a date whose year the text does not write as an assumed year", async () => {
+    const fake = fakeSession([
+      events([deviceEvent({ date: "2026-06-03", originalText: "Entrega: 3 de junio", kind: "entrega_tp" })]),
+      details(),
+    ]);
+    const result = await extractOnDevice(fake.session, { kind: "text", pages: ["Entrega: 3 de junio"] }, ctx);
+    expect(result.events[0]?.yearInferred).toBe(true);
+  });
+
+  test("throws out dates and units the document does not contain", async () => {
+    const fake = fakeSession([
+      events([deviceEvent({ date: "2026-05-12" })]),
+      details({ units: [{ number: 7, title: "Inventada", topics: [] }] }),
+    ]);
+    const result = await extractOnDevice(fake.session, { kind: "text", pages: ["1er parcial: 11/05/2026"] }, ctx);
     expect(result.events[0]?.date).toBeNull();
+    expect(result.units).toEqual([]);
+  });
+
+  test("puts an unwritten year far from the term back in the term's year", async () => {
+    const fake = fakeSession([
+      events([
+        deviceEvent({ date: "2020-10-23", originalText: "Viernes 23/10" }),
+        deviceEvent({ date: "2027-02-26", originalText: "26/02/27", kind: "recuperatorio" }),
+      ]),
+      details(),
+    ]);
+    const pages = ["Viernes 23/10 1er Parcial Globalizador", "Viernes 26/02/27 2do Recuperatorio"];
+    const result = await extractOnDevice(fake.session, { kind: "text", pages }, ctx);
+    expect(result.events.map((e) => [e.date, e.yearInferred])).toEqual([
+      ["2026-10-23", true],
+      ["2027-02-26", false],
+    ]);
+  });
+
+  test("leaves out ordinary classes", async () => {
+    const fake = fakeSession([
+      events([deviceEvent(), deviceEvent({ kind: "otro", title: "Clase", sequence: null, date: "2026-05-14" })]),
+      details(),
+    ]);
+    const pages = ["1er parcial: 11/05/2026", "14/05/2026 Parcial de práctica en clase"];
+    const result = await extractOnDevice(fake.session, { kind: "text", pages }, ctx);
+    expect(result.events.map((e) => e.title)).toEqual(["1er parcial"]);
+  });
+
+  test("only sends the dated lines that mention an evaluation, a delivery or a day off", async () => {
+    const fake = fakeSession([events([]), details()]);
+    const pages = [
+      [
+        "Todos 07/05/2026 / 12-7 Unidad III - Modelo Relacional",
+        "Todos 11/05/2026 / 1°P-",
+        "1° Examen Parcial",
+        "Lunes 25/05 Feriado",
+        "13/03/2026 Reunión de cátedra",
+        "06/07/2026 Entrega de T.F.",
+      ].join("\n"),
+    ];
+    await extractOnDevice(fake.session, { kind: "text", pages }, ctx);
+    const sent = String(fake.prompts[0]);
+    expect(sent).toContain("1° Examen Parcial");
+    expect(sent).toContain("Feriado");
+    expect(sent).toContain("Entrega de T.F.");
+    expect(sent).not.toContain("07/05/2026");
+    expect(sent).not.toContain("Reunión de cátedra");
+  });
+
+  test("reads kinds written loosely and drops dates that are not real dates", async () => {
+    const fake = fakeSession([
+      events([
+        deviceEvent({ kind: " Parcial " }),
+        deviceEvent({ kind: "Entrega del TP", title: "Entrega", sequence: null, date: "6 de julio" }),
+        deviceEvent({ kind: "charla", title: "Charla", sequence: null, date: "2026-02-30" }),
+      ]),
+      details({ pending: [{ kind: "examen final", description: "Final", count: null }] }),
+    ]);
+    const pages = ["1er parcial: 11/05/2026. Entrega el 6 de julio. Charla 30/02. Examen final."];
+    const result = await extractOnDevice(fake.session, { kind: "text", pages }, ctx);
+    expect(result.events.map((e) => [e.kind, e.date])).toEqual([
+      ["parcial", "2026-05-11"],
+      ["entrega_tp", null],
+      ["otro", null],
+    ]);
+    expect(result.pending[0]?.kind).toBe("final");
+  });
+
+  test("when the title says what it is, the title wins over the kind the model picked", async () => {
+    const fake = fakeSession([
+      events([
+        deviceEvent({ kind: "final", title: "1er Parcial Globalizador", date: null }),
+        deviceEvent({ kind: "entrega_tp", title: "Actividad de Laboratorio integrador", date: null }),
+        deviceEvent({ kind: "laboratorio", title: "Coloquios TPI", date: null }),
+        deviceEvent({ kind: "parcial", title: "1er Recuperatorio de los parciales", date: null }),
+        deviceEvent({ kind: "parcial", title: "Laboratorio: entrega parcial", date: null }),
+      ]),
+      details(),
+    ]);
+    const result = await extractOnDevice(fake.session, { kind: "text", pages: ["Viernes 23/10 parcial"] }, ctx);
+    expect(result.events.map((e) => e.kind)).toEqual([
+      "parcial",
+      "laboratorio",
+      "entrega_tp",
+      "recuperatorio",
+      "laboratorio",
+    ]);
+  });
+
+  test("sends text with runs of spaces collapsed, which the model reads much faster", async () => {
+    const fake = fakeSession([events([]), details()]);
+    await extractOnDevice(fake.session, { kind: "text", pages: ["Martes   06/10   Entrega   del   TPI"] }, ctx);
+    expect(String(fake.prompts[0])).toContain("Martes 06/10 Entrega del TPI");
+    expect(String(fake.prompts[1])).toContain("Martes 06/10 Entrega del TPI");
+  });
+
+  test("keeps what the other parts found when one part keeps failing", async () => {
+    const fake = fakeSession([HANG, HANG, details({ units: [{ number: 1, title: "Intro", topics: [] }] })]);
+    const result = await extractOnDevice(
+      fake.session,
+      { kind: "text", pages: ["Unidad 1: Intro. 1er parcial: 11/05/2026"] },
+      ctx,
+      undefined,
+      { timeoutMs: 20 },
+    );
+    expect(result.units).toHaveLength(1);
+    expect(result.events).toEqual([]);
+  });
+
+  test("accepts an answer wrapped in a markdown code block", async () => {
+    const fake = fakeSession(["```json\n" + events([deviceEvent()]) + "\n```", details()]);
+    const result = await extractOnDevice(fake.session, { kind: "text", pages: ["1er parcial: 11/05/2026"] }, ctx);
+    expect(result.events).toHaveLength(1);
+  });
+
+  test("gives up on an answer that never ends and tries again", async () => {
+    const fake = fakeSession([HANG, events([deviceEvent()]), details()]);
+    const result = await extractOnDevice(
+      fake.session,
+      { kind: "text", pages: ["1er parcial: 11/05/2026"] },
+      ctx,
+      undefined,
+      { timeoutMs: 20 },
+    );
+    expect(result.events).toHaveLength(1);
+    expect(fake.prompts).toHaveLength(3);
+  });
+
+  test("skips the events pass when the document has no dates", async () => {
+    const fake = fakeSession([details({ units: [{ number: 1, title: "Intro", topics: [] }] })]);
+    const result = await extractOnDevice(fake.session, { kind: "text", pages: ["Unidad 1: Intro"] }, ctx);
+    expect(result.units).toHaveLength(1);
+    expect(fake.prompts).toHaveLength(1);
   });
 
   test("reads a long document in parts and reports progress", async () => {
-    const fake = fakeSession([answer(extraction()), answer(extraction())], 1200);
+    const fake = fakeSession([details(), details()], 1200);
     const parts: string[] = [];
     await extractOnDevice(fake.session, { kind: "text", pages: ["a".repeat(2000), "b".repeat(2000)] }, ctx, (p) =>
       parts.push(`${p.part}/${p.parts}`),
@@ -166,7 +408,7 @@ describe("extractOnDevice", () => {
   });
 
   test("splits a part again when the model says it does not fit", async () => {
-    const fake = fakeSession([quotaError(), answer(extraction()), answer(extraction())]);
+    const fake = fakeSession([quotaError(), details(), details()]);
     await extractOnDevice(fake.session, { kind: "text", pages: ["x".repeat(3000)] }, ctx);
     expect(fake.prompts).toHaveLength(3);
   });
@@ -186,11 +428,12 @@ describe("extractOnDevice", () => {
     );
   });
 
-  test("sends photos as images in one message", async () => {
-    const fake = fakeSession([answer(extraction())]);
+  test("sends photos as images in one message and asks for everything at once", async () => {
+    const fake = fakeSession([JSON.stringify({ events: [deviceEvent()], units: [], pending: [], passingRules: [] })]);
     const photo = new Blob(["x"], { type: "image/jpeg" });
-    await extractOnDevice(fake.session, { kind: "images", images: [photo, photo] }, ctx);
+    const result = await extractOnDevice(fake.session, { kind: "images", images: [photo, photo] }, ctx);
     const message = (fake.prompts[0] as { content: { type: string }[] }[])[0];
     expect(message?.content.filter((c) => c.type === "image")).toHaveLength(2);
+    expect(result.events).toHaveLength(1);
   });
 });

@@ -41,6 +41,7 @@ export async function prepareUpload(
   text: string,
   ctx: UploadContext,
   shrink: (file: File) => Promise<Blob>,
+  maxBytes: number = MAX_TOTAL_BYTES,
 ): Promise<PreparedUpload> {
   const pasted = text.trim();
   if (files.length === 0 && pasted === "") return { ok: false, error: "empty" };
@@ -58,7 +59,7 @@ export async function prepareUpload(
     total += blob.size;
     form.append("files", blob instanceof File ? blob : new File([blob], file.name, { type: blob.type }));
   }
-  if (total > MAX_TOTAL_BYTES) return { ok: false, error: "too_large" };
+  if (total > maxBytes) return { ok: false, error: "too_large" };
 
   if (files.length === 0) form.append("text", pasted);
   form.append("subjectName", ctx.subjectName);

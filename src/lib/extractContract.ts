@@ -23,6 +23,8 @@ export type ExtractResponse =
 
 /** Vercel rejects request bodies over 4.5 MB on the Hobby plan; stay under it with room for the form. */
 export const MAX_TOTAL_BYTES = 4 * 1024 * 1024;
+/** Read in the browser nothing is uploaded, so only the computer's memory limits it. */
+export const DEVICE_MAX_BYTES = 20 * 1024 * 1024;
 export const MAX_IMAGES = 5;
 export const PDF_TYPE = "application/pdf";
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;

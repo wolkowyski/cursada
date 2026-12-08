@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { DEVICE_MAX_BYTES } from "./extractContract";
 import { prepareUpload } from "./prepareUpload";
 
 const ctx = { subjectName: "Bases de Datos", term: { year: 2026, number: 1 as const }, today: "2026-03-10" };
@@ -24,6 +25,13 @@ describe("prepareUpload", () => {
   test("a PDF over 4 MB is refused before any request", async () => {
     const result = await prepareUpload([file("plan.pdf", "application/pdf", 4.2 * MB)], "", ctx, vi.fn());
     expect(result).toEqual({ ok: false, error: "too_large" });
+  });
+
+  test("read on this computer, a PDF can weigh up to 20 MB", async () => {
+    const big = [file("plan.pdf", "application/pdf", 4.5 * MB)];
+    expect(await prepareUpload(big, "", ctx, vi.fn(), DEVICE_MAX_BYTES)).toMatchObject({ ok: true });
+    const huge = [file("plan.pdf", "application/pdf", 21 * MB)];
+    expect(await prepareUpload(huge, "", ctx, vi.fn(), DEVICE_MAX_BYTES)).toEqual({ ok: false, error: "too_large" });
   });
 
   test("an HTML file is refused", async () => {

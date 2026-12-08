@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
+import { DEVICE_INSTRUCTIONS } from "@/lib/onDevice";
 import { buildSystemPrompt } from "@/lib/prompt";
 import AboutPage from "./page";
 
@@ -17,11 +18,15 @@ test("explains what the app does, what leaves the browser, the prompt and its li
   expect(screen.getByText(/no se guarda/)).toBeInTheDocument();
 });
 
-test("shows the exact instructions the model receives", () => {
+test("shows the exact instructions each model receives", () => {
   render(<AboutPage />);
-  expect(
-    screen.getByText((_, el) => el?.tagName === "PRE" && el.textContent === buildSystemPrompt()),
-  ).toBeInTheDocument();
+  for (const text of [DEVICE_INSTRUCTIONS.events, DEVICE_INSTRUCTIONS.details, buildSystemPrompt()])
+    expect(screen.getByText((_, el) => el?.tagName === "PRE" && el.textContent === text)).toBeInTheDocument();
+});
+
+test("explains that plain code finds the dates before the small model reads them", () => {
+  render(<AboutPage />);
+  expect(screen.getByText(/busca con reglas fijas todas las líneas que tienen una fecha/)).toBeInTheDocument();
 });
 
 test("names the AI and its requirements", () => {

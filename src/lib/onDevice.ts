@@ -1,18 +1,25 @@
 import { z } from "zod";
-import { buildSystemPrompt, buildUserText, type ExtractContext } from "./prompt";
+import { describeTerm, type ExtractContext } from "./prompt";
 import { ExtractionSchema, type Extraction } from "./schema";
 
 /*
   Reading on the student's own computer with the model Chrome ships (Gemini Nano, through the
-  Prompt API). No key, no account, no cost, and the document never leaves the browser. It is a much
-  smaller model than the one behind /api/extract, so this module adds guard rails around it: long
-  documents go in parts, every answer is validated, and dates the text never wrote are dropped.
+  Prompt API). No key, no account, no cost, and the document never leaves the browser.
+
+  It is a much smaller model than the one behind /api/extract, and testing it on real syllabi showed
+  where it slips: it loses the evaluations inside a long schedule table, invents units and topics,
+  sometimes ignores the JSON schema, and now and then never stops writing. So the work is split
+  into small, guarded steps:
+  1. Plain code finds every line with a date (`dateBlocks`). The model only labels those lines.
+  2. A second pass reads the whole text for units, undated evaluations and passing rules.
+  3. Both use small schemas with bounded numbers, every answer is validated and has a time limit,
+     and dates, units and topics the text never wrote are dropped.
 */
 
 export type DeviceAvailability = "unavailable" | "downloadable" | "downloading" | "available";
 
 export type LanguageModelSession = {
-  prompt(input: string | unknown[], options?: { responseConstraint?: object }): Promise<string>;
+  prompt(input: string | unknown[], options?: { responseConstraint?: object; signal?: AbortSignal }): Promise<string>;
   clone?(): Promise<LanguageModelSession>;
   destroy(): void;
   contextWindow?: number;
@@ -57,7 +64,8 @@ export async function deviceAvailability(
 
 /**
  * Creates the session, downloading the model the first time. Call it straight from the click
- * handler: Chrome only starts a download while the page has a fresh user gesture.
+ * handler: Chrome only starts a download while the page has a fresh user gesture. The instructions
+ * go with each request, since the two passes ask different things.
  */
 export function createDeviceSession(
   api: LanguageModelApi,
@@ -65,7 +73,6 @@ export function createDeviceSession(
 ): Promise<LanguageModelSession> {
   return api.create({
     ...EXPECTED_IO,
-    initialPrompts: [{ role: "system", content: buildSystemPrompt() }],
     monitor(monitor: EventTarget) {
       monitor.addEventListener("downloadprogress", (event) =>
         onDownload?.((event as Event & { loaded: number }).loaded),
@@ -74,9 +81,93 @@ export function createDeviceSession(
   });
 }
 
-// The same schema the server sends to Claude, as plain JSON Schema for Chrome's responseConstraint.
-const RESPONSE_SCHEMA: Record<string, unknown> = { ...z.toJSONSchema(ExtractionSchema) };
-delete RESPONSE_SCHEMA.$schema;
+// What the small model is asked for. Classes are left out on purpose: in a schedule table they
+// outnumber the evaluations twenty to one, and the model ends up labelling everything a class.
+const DEVICE_KINDS = ["parcial", "recuperatorio", "entrega_tp", "laboratorio", "final", "feriado", "otro"] as const;
+type DeviceKind = (typeof DEVICE_KINDS)[number];
+// Unbounded integers let the model write digits forever; real values are small.
+const small = (max: number) => z.number().int().min(1).max(max);
+// Kind and date are plain strings in the schema, checked here instead: with an enum or a pattern,
+// Chrome's constrained decoding stalled for minutes on real schedules.
+const kind = z.string().transform(toKind);
+const date = z.string().nullable().transform(toIsoDate);
+
+const DeviceEventsSchema = z.object({
+  events: z.array(
+    z.object({
+      kind,
+      title: z.string(),
+      sequence: small(9).nullable(),
+      date,
+      originalText: z.string(),
+      units: z.array(small(30)).nullable(),
+    }),
+  ),
+});
+
+const DeviceDetailsSchema = z.object({
+  units: z.array(z.object({ number: small(30), title: z.string(), topics: z.array(z.string()) })),
+  pending: z.array(z.object({ kind, description: z.string(), count: small(20).nullable() })),
+  passingRules: z.array(z.string()),
+});
+
+/** "Parcial", " entrega del TP ", "examen final": the closest kind, or "otro". */
+function toKind(raw: string): DeviceKind {
+  const text = fold(raw).replace(/ /g, "_");
+  if ((DEVICE_KINDS as readonly string[]).includes(text)) return text as DeviceKind;
+  if (text.includes("recuperatorio")) return "recuperatorio";
+  if (text.includes("parcial")) return "parcial";
+  if (text.includes("laboratorio")) return "laboratorio";
+  if (/entrega|tp|trabajo/.test(text)) return "entrega_tp";
+  if (text.includes("final")) return "final";
+  if (/feriado|asueto|receso/.test(text)) return "feriado";
+  return "otro";
+}
+
+/** A real calendar date as YYYY-MM-DD, or null. */
+function toIsoDate(raw: string | null): string | null {
+  const text = raw?.trim() ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const [year, month, day] = text.split("-").map(Number) as [number, number, number];
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day ? text : null;
+}
+
+/** pdf.js pads table cells with runs of spaces; the model writes them back one token at a time. */
+const collapseSpaces = (text: string) => text.replace(/[ \t ]+/g, " ");
+
+const DeviceAllSchema = DeviceEventsSchema.extend(DeviceDetailsSchema.shape);
+
+function jsonSchema(schema: z.ZodType): Record<string, unknown> {
+  // "input": the shape the model writes, before the transforms above clean it up.
+  const json: Record<string, unknown> = { ...z.toJSONSchema(schema, { io: "input" }) };
+  delete json.$schema;
+  return json;
+}
+
+const EVENTS_RULES = `Devolvé en events solo las evaluaciones y fechas importantes: parciales, recuperatorios, entregas de trabajos prácticos, laboratorios, finales, mesas de examen y feriados o días sin clase. Ignorá las clases comunes.
+- kind: uno de parcial, recuperatorio, entrega_tp, laboratorio, final, feriado u otro.
+- date: YYYY-MM-DD. Las fechas están en día/mes: "11/05/2026" es 2026-05-11. Si la línea no escribe el año, usá el del período.
+- originalText: el texto de la fecha tal como está en la línea.
+- title: nombre corto, por ejemplo "1er parcial" o "Entrega del trabajo final".
+- sequence: el número de orden si lo tiene ("1°P" o "1° Examen Parcial" es 1); si no, null.
+- units: las unidades que entran, si la línea lo dice (romanos a arábigos); si no, null.
+- Una línea puede tener dos eventos, por ejemplo un recuperatorio y una entrega.
+- No incluyas nombres de personas.`;
+
+const DETAILS_RULES = `Devolvé:
+- units: las unidades del programa, con su número (romanos a arábigos), su título y sus temas copiados del texto.
+- pending: evaluaciones o entregas que el texto menciona sin fecha, por ejemplo "3 instancias de evaluación". Su kind es uno de parcial, recuperatorio, entrega_tp, laboratorio, final u otro.
+- passingRules: condiciones de aprobación y regularización, en frases cortas.
+Nunca inventes unidades ni temas: si el texto no los escribe, no van. No incluyas nombres de personas.`;
+
+/** The instructions Chrome's model receives, shown as they are in "Cómo funciona". */
+export const DEVICE_INSTRUCTIONS = {
+  events: `Te paso las líneas con fecha de un documento de cátedra de una universidad argentina.\n${EVENTS_RULES}`,
+  details: `Te paso el texto de un documento de cátedra de una universidad argentina.\n${DETAILS_RULES}`,
+};
+
+const contextLine = (ctx: ExtractContext) => `Materia: ${ctx.subjectName}. Período: ${describeTerm(ctx.term)}.`;
 
 // Room left for the instructions, the schema and the answer when sizing a part of the document.
 const RESERVED_TOKENS = 4000;
@@ -84,7 +175,11 @@ const RESERVED_TOKENS = 4000;
 const CHARS_PER_TOKEN = 2.5;
 const MIN_PART_CHARS = 2000;
 const DEFAULT_PART_CHARS = 12000;
+// Dated lines go in smaller parts: the model labels a short list far more reliably than a long one.
+const EVENT_PART_CHARS = 1500;
 const SMALLEST_SPLIT = 200;
+// A healthy answer takes 10 to 40 seconds; one that runs this long is stuck.
+const DEFAULT_TIMEOUT_MS = 90_000;
 
 function partBudget(contextWindow: number | undefined): number {
   if (!contextWindow) return DEFAULT_PART_CHARS;
@@ -130,6 +225,48 @@ const MONTHS = [
   "diciembre",
 ];
 
+// "11/05", "13 /03 / 2026" or "3 de junio". Only slashes: "Aula 2.1" and "RA 1-2" are not dates.
+const ANY_DATE = new RegExp(
+  `(?<![\\d/])(?:[12]\\d|3[01]|0?[1-9])\\s*/\\s*(?:1[0-2]|0?[1-9])(?![\\d])|(?<!\\d)(?:[12]\\d|3[01]|0?[1-9])\\s+de\\s+(?:${MONTHS.join("|")}|setiembre)`,
+  "i",
+);
+// A line ending like "Viernes 23/10 -" goes on with the next date: it is one range.
+const RANGE_CONTINUES = /(?:[-–]|\b(?:al|a|y|hasta))\s*$/i;
+const LINES_AFTER_DATE = 6;
+const MAX_BLOCK_CHARS = 300;
+
+/**
+ * Every line of the document that has a date, with the lines under it (schedule tables put the
+ * date first and what happens that day in the next cells). Plain code, no model.
+ */
+export function dateBlocks(pages: string[]): string[] {
+  const lines = pages
+    .join("\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const blocks: string[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    if (!ANY_DATE.test(lines[i] as string)) {
+      i++;
+      continue;
+    }
+    const block = [lines[i] as string];
+    i++;
+    while (i < lines.length && ANY_DATE.test(lines[i] as string) && RANGE_CONTINUES.test(block.at(-1) as string)) {
+      block.push(lines[i] as string);
+      i++;
+    }
+    for (let taken = 0; taken < LINES_AFTER_DATE && i < lines.length && !ANY_DATE.test(lines[i] as string); taken++) {
+      block.push(lines[i] as string);
+      i++;
+    }
+    blocks.push(block.join(" ").slice(0, MAX_BLOCK_CHARS));
+  }
+  return blocks;
+}
+
 function textWritesDate(source: string, iso: string): boolean {
   const [, month, day] = iso.split("-").map(Number);
   if (!month || !day) return false;
@@ -139,23 +276,69 @@ function textWritesDate(source: string, iso: string): boolean {
 }
 
 /** Never invent dates: a date whose day and month do not appear in the text goes back to "no date yet". */
-export function guardDates(extraction: Extraction, source: string): Extraction {
+export function guardDates(extraction: Extraction, source: string, termYear?: number): Extraction {
   return {
     ...extraction,
-    events: extraction.events.map((event) =>
-      event.date !== null && !textWritesDate(source, event.date)
-        ? { ...event, date: null, yearInferred: false }
-        : event,
-    ),
+    events: extraction.events.map((event) => {
+      if (event.date === null) return event;
+      if (!textWritesDate(source, event.date)) return { ...event, date: null, yearInferred: false };
+      return termYear === undefined ? event : fixYear(event, source, termYear);
+    }),
   };
 }
+
+function textWritesYear(source: string, iso: string): boolean {
+  const [year, month, day] = iso.split("-").map(Number);
+  if (!year || !month || !day) return false;
+  const years = `(?:${year}|${String(year).slice(2)})`;
+  const numeric = new RegExp(`(?<!\\d)0?${day}\\s*/\\s*0?${month}\\s*/\\s*${years}(?!\\d)`);
+  const named = new RegExp(`(?<!\\d)0?${day}\\s+de\\s+${MONTHS[month - 1]}(?:\\s+de)?\\s+${year}`, "i");
+  return numeric.test(source) || named.test(source);
+}
+
+/**
+ * The small model sometimes guesses a year the text never wrote ("Viernes 23/10" became 2020). An
+ * unwritten year that is neither the term's nor the next one goes back to the term's, marked as assumed.
+ */
+function fixYear(event: Extraction["events"][number], source: string, termYear: number) {
+  const date = event.date as string;
+  const year = Number(date.slice(0, 4));
+  if (year === termYear || year === termYear + 1 || textWritesYear(source, date)) return event;
+  return { ...event, date: `${termYear}${date.slice(4)}`, yearInferred: true };
+}
+
+// Dated lines worth sending to the model. Everything else in a schedule is an ordinary class or a
+// staff meeting, and leaving it out keeps the list short enough for the model to get it right.
+const EVENT_WORDS =
+  /parcial|recuperatorio|examen|examenes|final|entrega|\b(?:tps?|tpi|t\.\s?p\.?|t\.\s?f\.?)(?![a-z])|trabajo practico|trabajo final|laboratorio|coloquio|defensa|evaluacion|feriado|asueto|receso|sin clases?|no hay clases?|mesa/;
+
+const mentionsEvent = (block: string) => EVENT_WORDS.test(fold(block));
+
+// An answer that is just "Clase" or "Clase 12" is an ordinary class, which this path leaves out.
+const isOrdinaryClass = (event: Extraction["events"][number]) => /^clases?(?: \d+)?$/.test(fold(event.title));
 
 const fold = (text: string) =>
   text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
+    .replace(/\s+/g, " ")
     .trim();
+
+const ROMAN = ["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv"];
+
+function textNamesUnit(source: string, number: number): boolean {
+  const names = [String(number), ROMAN[number]].filter(Boolean).join("|");
+  return new RegExp(`unidad(?:es)?\\s*(?:n\\s*[°º.]?\\s*)?(?:${names})(?![\\w])`, "i").test(source);
+}
+
+/** Drops units the text never names ("Unidad 3", "UNIDAD III") and topics it never writes. */
+export function guardUnits(units: Extraction["units"], source: string): Extraction["units"] {
+  const text = fold(source);
+  return units
+    .filter((unit) => textNamesUnit(source, unit.number))
+    .map((unit) => ({ ...unit, topics: unit.topics.filter((topic) => fold(topic) && text.includes(fold(topic))) }));
+}
 
 /** Joins the answers for each part of a document into one, keeping the first of any repeat. */
 export function mergeExtractions(parts: Extraction[]): Extraction {
@@ -180,19 +363,89 @@ export function mergeExtractions(parts: Extraction[]): Extraction {
   return merged;
 }
 
+type DeviceAnswer = {
+  events?: z.infer<typeof DeviceEventsSchema>["events"];
+  units?: z.infer<typeof DeviceDetailsSchema>["units"];
+  pending?: z.infer<typeof DeviceDetailsSchema>["pending"];
+  passingRules?: string[];
+};
+
+/**
+ * The kind a title names outright ("1er Parcial Globalizador", "Coloquios TPI"). The small model
+ * often picks a wrong kind for a title it copied right, so a clear title wins. Null when unclear.
+ */
+function kindFromTitle(title: string): DeviceKind | null {
+  const text = fold(title);
+  if (text.includes("recuperatorio")) return "recuperatorio";
+  if (text.includes("laboratorio")) return "laboratorio";
+  if (text.includes("parcial") && !text.includes("entrega parcial")) return "parcial";
+  if (/coloquio|defensa|entrega|\btpi?\b|trabajo (?:practico|final)/.test(text)) return "entrega_tp";
+  if (/feriado|asueto|receso|sin clases?/.test(text)) return "feriado";
+  return null;
+}
+
+/** The small model's answer in the shape the rest of the app uses. */
+function toExtraction(answer: DeviceAnswer): Extraction {
+  return ExtractionSchema.parse({
+    subjectName: null,
+    units: (answer.units ?? []).map((u) => ({ ...u, hours: null })),
+    events: (answer.events ?? []).map((e) => ({
+      ...e,
+      kind: kindFromTitle(e.title) ?? e.kind,
+      yearInferred: e.date !== null && !e.originalText.includes(e.date.slice(0, 4)) && !writesShortYear(e),
+      modality: null,
+      page: null,
+    })),
+    pending: answer.pending ?? [],
+    passingRules: answer.passingRules ?? [],
+  });
+}
+
+// "26/02/27": the year written with two digits right after the month.
+function writesShortYear(event: { date: string | null; originalText: string }): boolean {
+  if (!event.date) return false;
+  return new RegExp(`/\\s*0?${Number(event.date.slice(5, 7))}\\s*/\\s*${event.date.slice(2, 4)}(?!\\d)`).test(
+    event.originalText,
+  );
+}
+
 // DOMException is not an Error subclass everywhere, so check the name only.
 function isQuotaError(error: unknown): boolean {
   return (error as { name?: unknown } | null)?.name === "QuotaExceededError";
 }
 
-async function askOnce(session: LanguageModelSession, input: string | unknown[]): Promise<Extraction> {
-  // A small model sometimes answers with broken or off-schema JSON; one more try usually fixes it.
+/** Small models sometimes wrap the JSON in a markdown code block even when asked for JSON only. */
+function parseJson(raw: string): unknown {
+  const unfenced = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/```\s*$/, "");
+  try {
+    return JSON.parse(unfenced);
+  } catch {
+    return null;
+  }
+}
+
+async function askOnce<S extends z.ZodType>(
+  session: LanguageModelSession,
+  input: string | unknown[],
+  schema: S,
+  timeoutMs: number,
+): Promise<z.infer<S>> {
+  // A small model sometimes answers with broken or off-schema JSON, or never finishes; one more
+  // try usually fixes it.
   for (let attempt = 0; attempt < 2; attempt++) {
     const forked = session.clone ? await session.clone() : session;
     try {
-      const raw = await forked.prompt(input, { responseConstraint: RESPONSE_SCHEMA });
-      const parsed = ExtractionSchema.safeParse(safeJson(raw));
+      const raw = await forked.prompt(input, {
+        responseConstraint: jsonSchema(schema),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const parsed = schema.safeParse(parseJson(raw));
       if (parsed.success) return parsed.data;
+    } catch (error) {
+      if (isQuotaError(error)) throw error;
     } finally {
       if (forked !== session) forked.destroy();
     }
@@ -200,26 +453,23 @@ async function askOnce(session: LanguageModelSession, input: string | unknown[])
   throw new DeviceError("unreadable");
 }
 
-function safeJson(raw: string): unknown {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
 export type DeviceProgress = { part: number; parts: number };
+export type DeviceOptions = { timeoutMs?: number };
+
+type Task = { pass: "events" | "details"; text: string };
 
 export async function extractOnDevice(
   session: LanguageModelSession,
   input: DeviceInput,
   ctx: ExtractContext,
   onProgress?: (progress: DeviceProgress) => void,
+  options: DeviceOptions = {},
 ): Promise<Extraction> {
-  const instructions = buildUserText(ctx);
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   if (input.kind === "images") {
     onProgress?.({ part: 1, parts: 1 });
+    const instructions = `Te paso fotos de un documento de cátedra de una universidad argentina.\n${EVENTS_RULES}\n${DETAILS_RULES}\n${contextLine(ctx)}`;
     const message = {
       role: "user",
       content: [
@@ -228,30 +478,54 @@ export async function extractOnDevice(
       ],
     };
     try {
-      return await askOnce(session, [message]);
+      return toExtraction(await askOnce(session, [message], DeviceAllSchema, timeoutMs));
     } catch (error) {
       throw isQuotaError(error) ? new DeviceError("too_large") : error;
     }
   }
 
-  const queue = chunkPages(input.pages, partBudget(session.contextWindow));
-  if (queue.length === 0) throw new DeviceError("no_text");
+  const pages = input.pages.map(collapseSpaces);
+  const detailParts = chunkPages(pages, partBudget(session.contextWindow));
+  if (detailParts.length === 0) throw new DeviceError("no_text");
+  const eventParts = chunkPages(dateBlocks(pages).filter(mentionsEvent), EVENT_PART_CHARS);
+  const queue: Task[] = [
+    ...eventParts.map((text) => ({ pass: "events" as const, text })),
+    ...detailParts.map((text) => ({ pass: "details" as const, text })),
+  ];
 
   const answers: Extraction[] = [];
   let total = queue.length;
+  let done = 0;
+  let failed = 0;
   while (queue.length > 0) {
-    const part = queue.shift() as string;
-    onProgress?.({ part: answers.length + 1, parts: total });
-    const note = total > 1 ? "\nEs una parte del documento: extraé solo lo que aparece en este fragmento." : "";
+    const task = queue.shift() as Task;
+    onProgress?.({ part: done + 1, parts: total });
     try {
-      const answer = await askOnce(session, `${part}\n\n---\n${instructions}${note}`);
-      answers.push(guardDates(answer, part));
+      if (task.pass === "events") {
+        const prompt = `${DEVICE_INSTRUCTIONS.events}\n${contextLine(ctx)}\n\nLíneas:\n${task.text}`;
+        const answer = toExtraction(await askOnce(session, prompt, DeviceEventsSchema, timeoutMs));
+        const guarded = guardDates(answer, task.text, ctx.term.year);
+        answers.push({ ...guarded, events: guarded.events.filter((e) => !isOrdinaryClass(e)) });
+      } else {
+        const prompt = `${DEVICE_INSTRUCTIONS.details}\n${contextLine(ctx)}\n\nTexto:\n${task.text}`;
+        const answer = toExtraction(await askOnce(session, prompt, DeviceDetailsSchema, timeoutMs));
+        answers.push({ ...answer, units: guardUnits(answer.units, task.text) });
+      }
+      done++;
     } catch (error) {
+      // One part the model cannot read should not throw away what the other parts found.
+      if (error instanceof DeviceError && error.code === "unreadable") {
+        failed++;
+        done++;
+        continue;
+      }
       if (!isQuotaError(error)) throw error;
-      if (part.length < SMALLEST_SPLIT) throw new DeviceError("too_large");
-      queue.unshift(...splitInHalf(part));
+      if (task.text.length < SMALLEST_SPLIT) throw new DeviceError("too_large");
+      const [first, second] = splitInHalf(task.text);
+      queue.unshift({ pass: task.pass, text: first }, { pass: task.pass, text: second });
       total++;
     }
   }
+  if (answers.length === 0 && failed > 0) throw new DeviceError("unreadable");
   return mergeExtractions(answers);
 }

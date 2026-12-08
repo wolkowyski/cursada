@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { formatShort, todayIso } from "@/lib/dates";
 import { ERROR_COPY, type UploadErrorCode } from "@/lib/errorCopy";
-import type { ExtractResponse } from "@/lib/extractContract";
+import { DEVICE_MAX_BYTES, MAX_TOTAL_BYTES, type ExtractResponse } from "@/lib/extractContract";
 import {
   createDeviceSession,
   DeviceError,
@@ -59,6 +59,7 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const fileHintId = useId();
   const availability = useDeviceAvailability();
+  const onDevice = availability !== null && availability !== "unavailable";
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -77,7 +78,13 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
     sessionPromise?.catch(() => {});
 
     const ctx: ExtractContext = { subjectName: subject.name, term: subject.term, today: todayIso() };
-    const prepared = await prepareUpload(files, text, ctx, shrinkImage);
+    const prepared = await prepareUpload(
+      files,
+      text,
+      ctx,
+      shrinkImage,
+      sessionPromise ? DEVICE_MAX_BYTES : MAX_TOTAL_BYTES,
+    );
     if (!prepared.ok) {
       void sessionPromise?.then(
         (session) => session.destroy(),
@@ -185,7 +192,7 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
             />
           </label>
           <p id={fileHintId} className="text-sm text-graphite">
-            Planificación, programa analítico o fotos del aviso del foro. Hasta 4 MB.
+            Planificación, programa analítico o fotos del aviso del foro. Hasta {onDevice ? "20 MB" : "4 MB"}.
           </p>
         </div>
         <label className="field">

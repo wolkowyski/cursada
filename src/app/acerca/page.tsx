@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AiStatus } from "@/components/AiStatus";
+import { DEVICE_INSTRUCTIONS } from "@/lib/onDevice";
 import { buildSystemPrompt } from "@/lib/prompt";
 
 export const metadata: Metadata = { title: "Cómo funciona" };
@@ -59,9 +60,11 @@ export default function AboutPage() {
           </li>
         </ul>
         <p>
-          Es un modelo chico: lee bien las planificaciones con un cronograma claro, pero se puede equivocar más que un
-          modelo grande. Por eso Cursada descarta cualquier fecha que no esté escrita en el documento, y conviene
-          revisar las fechas importantes.
+          Es un modelo chico y se puede equivocar más que uno grande, así que Cursada no le da el documento entero de
+          una. Primero busca con reglas fijas todas las líneas que tienen una fecha, sin IA, y el modelo solo decide qué
+          es cada una: un parcial, una entrega, un feriado. Después lee el texto para sacar las unidades y las
+          condiciones de aprobación. Al final descarta toda fecha, unidad o tema que no esté escrito en el documento.
+          Igual conviene revisar las fechas importantes. Un PDF largo tarda un par de minutos.
         </p>
         <p>
           Si el navegador no tiene la IA de Chrome, el documento va al servidor, que puede leerlo con Claude (de
@@ -120,7 +123,12 @@ export default function AboutPage() {
         </p>
         <details className="sheet">
           <summary className="cursor-pointer font-bold text-ink">Ver las instrucciones completas</summary>
-          <pre className="mt-3 overflow-x-auto whitespace-pre-wrap text-sm">{buildSystemPrompt()}</pre>
+          <h3 className="mt-3 font-bold">Para la IA de Chrome, con las líneas que tienen fecha</h3>
+          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-sm">{DEVICE_INSTRUCTIONS.events}</pre>
+          <h3 className="mt-3 font-bold">Para la IA de Chrome, con el texto completo</h3>
+          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-sm">{DEVICE_INSTRUCTIONS.details}</pre>
+          <h3 className="mt-3 font-bold">Para Claude, en el servidor</h3>
+          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-sm">{buildSystemPrompt()}</pre>
         </details>
       </section>
 
@@ -139,7 +147,8 @@ export default function AboutPage() {
           </li>
           <li>Los feriados salen solo de lo que dicen tus documentos. Cursada no consulta el calendario oficial.</li>
           <li>
-            Cada lectura acepta un PDF o hasta 5 fotos, con un total de 4 MB. Si un PDF es muy grande, pegá el texto.
+            Cada lectura acepta un PDF o hasta 5 fotos: hasta 20 MB con la IA de Chrome y 4 MB si va al servidor. Si un
+            PDF es muy grande, pegá el texto.
           </li>
           <li>
             Si cambiás de navegador o borrás los datos del sitio, tus materias se pierden. Exportá un respaldo cada

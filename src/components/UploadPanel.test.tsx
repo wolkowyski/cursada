@@ -10,7 +10,9 @@ import { AppStoreProvider } from "@/lib/useAppState";
 import { MemoryStorage } from "@/test/memoryStorage";
 import { UploadPanel } from "./UploadPanel";
 
-const pdfPages = vi.hoisted(() => vi.fn(async (): Promise<string[]> => ["1er parcial: 11/05/2026"]));
+const pdfPages = vi.hoisted(() =>
+  vi.fn(async (): Promise<string[]> => ["Unidad 1: Introducción\n1er parcial: 11/05/2026"]),
+);
 vi.mock("@/lib/pdfText", () => ({ pdfPages }));
 
 const extraction: Extraction = {
@@ -158,6 +160,15 @@ describe("UploadPanel with Chrome's built-in AI", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(JSON.stringify(prompts[0])).toContain("11/05/2026");
     expect(store.getSnapshot().state.subjects[0]?.events[0]?.date).toBe("2026-05-11");
+  });
+
+  test("reads a PDF over 4 MB, since nothing is uploaded", async () => {
+    chromeAi(extraction);
+    const { user } = setup();
+    expect(await screen.findByText(/Hasta 20 MB/)).toBeInTheDocument();
+    await user.upload(screen.getByLabelText(/archivo/i), pdf(4.5 * 1024 * 1024));
+    await user.click(screen.getByRole("button", { name: "Leer documento" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Listo");
   });
 
   test("a scanned PDF with no text says so", async () => {

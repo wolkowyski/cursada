@@ -19,8 +19,8 @@ export const ERROR_COPY: Record<UploadErrorCode, { message: string; hint: string
     action: "pick",
   },
   too_large: {
-    message: "El documento pesa más de 4 MB.",
-    hint: "Dividí el PDF, subí menos fotos o pegá el texto.",
+    message: "El documento es demasiado grande.",
+    hint: "Con la IA de Chrome se leen hasta 20 MB; sin ella, hasta 4 MB. Dividí el PDF, subí menos fotos o pegá el texto.",
     action: "paste",
   },
   too_many: {
