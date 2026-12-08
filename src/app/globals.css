@@ -42,6 +42,8 @@
 
   a {
     color: var(--color-ink);
+    /* Color alone does not mark a link inside a sentence (WCAG 1.4.1); the underline does. */
+    text-decoration-line: underline;
     text-underline-offset: 0.2em;
   }
 

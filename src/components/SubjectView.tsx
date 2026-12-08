@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppState } from "@/lib/useAppState";
 import { useHydrated } from "@/lib/useHydrated";
 import { ConflictList } from "./ConflictList";
@@ -21,6 +21,14 @@ export function SubjectView({ subjectId }: { subjectId: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const subject = state.subjects.find((s) => s.id === subjectId);
+
+  // Focus goes back once the dialog has left the DOM: while a modal <dialog> is open the rest of
+  // the page is inert, and the browser ignores focus() calls on it.
+  useEffect(() => {
+    if (editingId !== null || !opener.current) return;
+    opener.current.focus();
+    opener.current = null;
+  }, [editingId]);
 
   if (!subject) {
     if (!hydrated) return <main id="contenido" className="mx-auto w-full max-w-6xl px-4 py-8" />;
@@ -42,7 +50,6 @@ export function SubjectView({ subjectId }: { subjectId: string }) {
 
   function closeEditor() {
     setEditingId(null);
-    opener.current?.focus();
   }
 
   return (
