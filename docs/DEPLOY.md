@@ -42,6 +42,32 @@ the server; nothing with the key reaches the client bundle.
    `$env:E2E_BASE_URL` first). All 24 tests, axe and the layout-shift checks included, should pass.
 7. Run Lighthouse (mobile) on the production URL and compare with `docs/AUDIT.md`.
 
+## Sign-off: first production deploy
+
+Production URL: https://cursada-three.vercel.app. Deployed 2026-12-08 from `main` (`1ab28e2`, then
+`3b646d8` for the docs), Vercel Hobby, no environment variables.
+
+Before deploying:
+
+- [x] CI green on both commits (format, lint, types, 217 unit tests, build, 24 e2e with axe, Lighthouse CI).
+- [x] `npm run build && npm start` works locally and the examples load.
+- [x] No secrets: `git grep "sk-ant"` finds nothing; `.env*` ignored, only `.env.example` (empty key) is tracked.
+- [x] Claude path off (no key), so no spend limit is needed.
+
+After deploying:
+
+- [x] 1–3: home, examples, "Esta semana" and "Cómo funciona" load with no console errors (the e2e suite
+      checks console errors and was run against production).
+- [x] 4: the in-browser read is covered by the e2e test with a fake Chrome model (no request reaches
+      `/api/extract`). With the real Gemini Nano it was verified locally on three real PDFs
+      (`scripts/eval.ts`), not on the production URL.
+- [x] 5: without the built-in AI, `POST /api/extract` on production answers `ok` with the example
+      extraction.
+- [x] 6: 24/24 e2e tests pass against production, axe and the layout-shift checks included.
+- [x] 7: Lighthouse on production matches or beats the local numbers (`docs/AUDIT.md`, "In production").
+
+Signed off by Braian Wolkowyski, 2026-12-08.
+
 ## Rollback
 
 - **Fast:** Vercel → Deployments → pick the last good deployment → "Instant Rollback". On the Hobby
