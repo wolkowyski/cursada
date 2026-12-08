@@ -25,6 +25,7 @@ function event(date: string | null, overrides: Partial<Extraction["events"][numb
     title: "1er parcial",
     sequence: 1,
     date,
+    endDate: null,
     originalText: date ?? "",
     yearInferred: false,
     units: null,
@@ -123,6 +124,31 @@ describe("guardDates", () => {
     const guarded = guardDates(extraction({ events: [event("2026-05-12", { yearInferred: true })] }), source);
     expect(guarded.events[0]).toMatchObject({ title: "1er parcial", date: null, yearInferred: false });
   });
+
+  describe("with a range written in the text", () => {
+    const week = "08 al 12/09 – Exámenes Finales – 4to Llamado";
+
+    test("keeps the first day, which the text never writes as DD/MM, and adds the last", () => {
+      const guarded = guardDates(extraction({ events: [event("2026-09-08")] }), week, 2026);
+      expect(guarded.events[0]).toMatchObject({ date: "2026-09-08", endDate: "2026-09-12" });
+    });
+
+    test("moves a day inside the range to its first day", () => {
+      const guarded = guardDates(extraction({ events: [event("2026-09-10")] }), week, 2026);
+      expect(guarded.events[0]).toMatchObject({ date: "2026-09-08", endDate: "2026-09-12" });
+    });
+
+    test("leaves alone a day inside the range that another line writes on its own", () => {
+      const lines = `${week}\nJueves 10/09 Entrega del TP`;
+      const guarded = guardDates(extraction({ events: [event("2026-09-10")] }), lines, 2026);
+      expect(guarded.events[0]).toMatchObject({ date: "2026-09-10", endDate: null });
+    });
+
+    test("still removes a date outside every range that the text never wrote", () => {
+      const guarded = guardDates(extraction({ events: [event("2026-09-15")] }), week, 2026);
+      expect(guarded.events[0]).toMatchObject({ date: null, endDate: null });
+    });
+  });
 });
 
 describe("mergeExtractions", () => {
@@ -185,6 +211,47 @@ describe("guardUnits", () => {
     expect(guardUnits([unit(1), unit(4), unit(6)], source).map((u) => u.number)).toEqual([1, 4, 6]);
   });
 
+  test("keeps units named with a word between ('Unidad Temática I'), as the SO plan writes them", () => {
+    const source =
+      "Unidad Temática I - Introducción\nUnidad Temática VIII – Sistemas de tiempo real\nUnidad didáctica 3";
+    expect(guardUnits([unit(1), unit(8), unit(3)], source).map((u) => u.number)).toEqual([1, 8, 3]);
+  });
+
+  test("renumbers a list the model numbered wrong when the text writes one heading per unit, in order", () => {
+    // Nano returned the SO list as units 10 to 17, all titled "Planificación Anual".
+    const source =
+      "6. Programa Analítico, Unidades Temáticas:\nUnidad Temática I - Introducción\nConcepto de Sistema Operativo.\nUnidad Temática II – Administración de memoria\nFundamentos. Intercambio.";
+    const wrong = [
+      { ...unit(10), title: "Planificación Anual", topics: ["Concepto de Sistema Operativo"] },
+      { ...unit(11), title: "Planificación Anual", topics: ["Fundamentos", "Intercambio"] },
+    ];
+    expect(guardUnits(wrong, source)).toEqual([
+      { ...unit(1), title: "Introducción", topics: ["Concepto de Sistema Operativo"] },
+      { ...unit(2), title: "Administración de memoria", topics: ["Fundamentos", "Intercambio"] },
+    ]);
+  });
+
+  test("places a wrongly numbered unit by where its topics are written, even out of order", () => {
+    // In the SO schedule the units appear as I, III, II; Nano returned them as 20, 21, 22.
+    const source =
+      "Martes 11/08 Unidad I: Introducción\nLlamadas al sistema\nViernes 14/08 Unidad III: Procesos\nHilos\nMartes 18/08 Unidad II: Memoria\nPaginación";
+    const wrong = [
+      { ...unit(20), title: "Planificación Anual", topics: ["Paginación"] },
+      { ...unit(21), title: "Planificación Anual", topics: ["Llamadas al sistema"] },
+      { ...unit(22), title: "Planificación Anual", topics: ["Hilos"] },
+    ];
+    expect(guardUnits(wrong, source).map((u) => [u.number, u.title, u.topics])).toEqual([
+      [2, "Memoria", ["Paginación"]],
+      [1, "Introducción", ["Llamadas al sistema"]],
+      [3, "Procesos", ["Hilos"]],
+    ]);
+  });
+
+  test("drops a wrongly numbered unit whose topics are under no heading", () => {
+    const source = "Unidad I - Introducción\nUnidad II - Memoria\nUnidad III - Procesos";
+    expect(guardUnits([unit(10), { ...unit(11), topics: ["Redes neuronales"] }], source)).toEqual([]);
+  });
+
   test("drops a unit the text never names, and topics it never writes", () => {
     const source = "Unidad 1: Cinemática. Movimiento rectilíneo uniforme.";
     const guarded = guardUnits(
@@ -227,6 +294,7 @@ describe("extractOnDevice", () => {
         title: "1er parcial",
         sequence: 1,
         date: "2026-05-11",
+        endDate: null,
         originalText: "1er parcial: 11/05/2026",
         yearInferred: false,
         units: [1, 2],
@@ -244,6 +312,29 @@ describe("extractOnDevice", () => {
     expect(String(fake.prompts[1])).toContain("Unidad 1: Intro");
     expect(fake.options[0]).toHaveProperty("responseConstraint.properties.events");
     expect(fake.options[1]).toHaveProperty("responseConstraint.properties.units");
+  });
+
+  test("reads an exam week written as a range with its first and last day", async () => {
+    const fake = fakeSession([
+      events([
+        deviceEvent({
+          kind: "final",
+          title: "Exámenes finales",
+          sequence: 4,
+          date: "2026-09-12",
+          originalText: "12/09",
+          units: null,
+        }),
+      ]),
+      details(),
+    ]);
+    const pages = ["Semana 4\n08 al 12/09 – Exámenes Finales – 4to Llamado"];
+    const result = await extractOnDevice(
+      fake.session,
+      { kind: "text", pages },
+      { ...ctx, term: { year: 2026, number: 2 } },
+    );
+    expect(result.events[0]).toMatchObject({ date: "2026-09-08", endDate: "2026-09-12", yearInferred: true });
   });
 
   test("marks a date whose year the text does not write as an assumed year", async () => {
@@ -339,6 +430,8 @@ describe("extractOnDevice", () => {
         deviceEvent({ kind: "laboratorio", title: "Coloquios TPI", date: null }),
         deviceEvent({ kind: "parcial", title: "1er Recuperatorio de los parciales", date: null }),
         deviceEvent({ kind: "parcial", title: "Laboratorio: entrega parcial", date: null }),
+        deviceEvent({ kind: "final", title: "Exámenes Finales – 4to Llamado", date: null }),
+        deviceEvent({ kind: "final", title: "Examen final", date: null }),
       ]),
       details(),
     ]);
@@ -349,6 +442,25 @@ describe("extractOnDevice", () => {
       "entrega_tp",
       "recuperatorio",
       "laboratorio",
+      // A call for finals is a period of the faculty, not an evaluation of this course.
+      "otro",
+      "final",
+    ]);
+  });
+
+  test("a final whose line is a call for finals is 'otro', even when the model shortened the title", async () => {
+    const fake = fakeSession([
+      events([
+        deviceEvent({ kind: "final", title: "Exámenes", sequence: null, date: "2026-10-20", originalText: "20/10" }),
+        deviceEvent({ kind: "final", title: "Final", sequence: null, date: "2026-11-10", originalText: "10/11" }),
+      ]),
+      details(),
+    ]);
+    const pages = ["Martes 20/10 – Exámenes 5to Llamado\nCuenca Pletsch\nMartes 10/11 Examen final de la materia"];
+    const result = await extractOnDevice(fake.session, { kind: "text", pages }, ctx);
+    expect(result.events.map((e) => [e.date, e.kind])).toEqual([
+      ["2026-10-20", "otro"],
+      ["2026-11-10", "final"],
     ]);
   });
 

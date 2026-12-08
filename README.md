@@ -2,13 +2,15 @@
 
 Every course publishes its dates its own way: a 23-page planning PDF, a syllabus, a forum post.
 Cursada reads those documents with a language model and builds one agenda for the whole term,
-with a **"This week, study this"** view: for each upcoming exam, which units it covers.
+with a **"This week, study this"** view: for each upcoming exam, which units it covers. A call for
+finals ("Exámenes finales, 4.º llamado") is not an exam of the course, so it shows as a note instead:
+classes usually stop those days, and a student preparing a final should sign up a few days before.
 
 Made for engineering students at UTN FRRe (Argentina), so the interface is in Spanish.
 
 ![Cursada's home page with the example subjects: "Esta semana estudiá esto" counts 7 days to the first Bases de Datos exam and lists its units; each subject has its own highlighter color](docs/screenshot.png)
 
-- **Live:** https://cursada-three.vercel.app (press "Probar con materias de ejemplo" to see it with data)
+- **Live:** https://cursada-wolkowyski.vercel.app (press "Probar con materias de ejemplo" to see it with data)
 - **Cost to run:** zero. Documents are read for free by the AI built into Chrome, on the student's own
   computer. No account, no API key, no database.
 
@@ -98,16 +100,21 @@ is split into small, guarded steps:
 1. **pdf.js** extracts the text of each page in the browser.
 2. **Plain code finds every line with a date** (`dateBlocks`: `11/05`, `13 /03 / 2026`, `3 de junio`),
    with the lines under it, since schedule tables put the date first. Only the lines that name an
-   evaluation, a delivery or a day off go to the model, which then just labels a short list.
+   evaluation, a delivery or a day off go to the model, which then just labels a short list. Date
+   ranges are read by code too (`findDateRanges`: `08 al 12/09`, `Viernes 23/10 - Sábado 24/10`,
+   `3 al 7 de junio`): an event inside one keeps its first and last day.
 3. **A second pass** reads the full text, in parts sized to the model's context window, for units,
    undated evaluations ("3 instancias de evaluación") and passing rules.
 4. **Guard rails on every answer:**
    - small response schemas with bounded integers;
    - a 90-second limit per request with one retry;
    - Zod validation;
-   - dates whose day and month the text never wrote are dropped;
-   - units the text never names and topics it never writes are dropped;
-   - a clear title ("1er Parcial Globalizador") decides the event kind.
+   - dates whose day and month the text never wrote are dropped, unless they fall inside a range
+     the text writes;
+   - units the text never names ("Unidad 3", "UNIDAD III", "Unidad Temática I") and topics it never
+     writes are dropped;
+   - a clear title ("1er Parcial Globalizador") decides the event kind, and a call for finals
+     ("4.º llamado", "Mesa de exámenes") is "otro", not an exam of the course.
 
 Every change in that list came from a failure seen with real documents; `docs/eval-results.md` has
 the before and after.
@@ -122,6 +129,8 @@ the same Zod schema, validated again on arrival. The system prompt (Spanish, lik
 - **never invent a date**: what the document doesn't date becomes a pending item;
 - dates are day/month ("11/08" is August 11), returned as ISO with the original text copied, and a
   missing year is filled from the term and flagged as assumed;
+- a range ("08 al 12/09") returns its first day as `date` and its last as `endDate`;
+- a call for finals is kind "otro": a period of the whole faculty, not an exam of the course;
 - no names, emails or phone numbers.
 
 The prompt never changes between requests, so it can be cached; everything that varies (subject,
@@ -150,13 +159,26 @@ dated events with the right kind and date, **invented dates** (returned dates th
 writes, the failure that matters most), and units.
 
 The free run reads the three real PDFs in the app with Gemini Nano, exports the data and scores the
-backup (`npx tsx scripts/eval.ts --backup cursada-respaldo.json --label gemini-nano`):
+backup (`npx tsx scripts/eval.ts --backup cursada-respaldo.json --label gemini-nano`). Latest run:
 
-| Document                               | Dated events right | Invented dates | Units right | Time       |
-| -------------------------------------- | ------------------ | -------------- | ----------- | ---------- |
-| Bases de Datos (23 pages)              | 4/5                | 0              | 8/8         | 70 s       |
-| Sistemas Operativos (37 pages, 4.4 MB) | 11/16              | 0              | 8/8         | 3 min 47 s |
-| Análisis Numérico (2 pages, no dates)  | –                  | 0              | 6/6         | 30 s       |
+| Document                               | Dated events right | Invented dates | Units right | Time        |
+| -------------------------------------- | ------------------ | -------------- | ----------- | ----------- |
+| Bases de Datos (23 pages)              | 4/5                | 0              | 8/8         | 70 s        |
+| Sistemas Operativos (37 pages, 4.4 MB) | 9/16 (6 to 11)     | 0              | 8/8         | about 5 min |
+| Análisis Numérico (2 pages, no dates)  | –                  | 0              | 6/6         | 30 s        |
+
+Sistemas Operativos was read six times on 2026-12-08, and the dated events changed from run to run
+(11, 11, 8, 7, 6, 9 of 16) on the same PDF. One run is not a score, so the table shows the latest
+run and the range. Code fixed three failures for good:
+
+- the exam week "08 al 12/09" comes back with its first and last day, in every run;
+- both calls for finals ("4.º llamado", "5to Llamado") come back as "otro", not as a final, in the
+  four runs since the rule;
+- the units went from 3/8 back to 8/8. The plan writes "Unidad Temática I", which the guard did not
+  know. Nano also copied the list right but numbered it wrong (10 to 17, then 20 to 26). A unit with an
+  invented number now takes the number of the heading its topics are written under.
+
+The invented-dates column stayed at 0 in every run.
 
 What it still misses, and why, is in [docs/eval-results.md](docs/eval-results.md). The Claude path
 can be measured the same way with `--model` and an API key; it was not run, because this project was

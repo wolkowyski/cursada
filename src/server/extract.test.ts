@@ -54,6 +54,8 @@ describe("extractWithClaude", () => {
     expect(event.properties.date).toEqual({
       anyOf: [{ type: "string", description: expect.stringContaining("pattern") as unknown }, { type: "null" }],
     });
+    expect(event.required).toContain("endDate");
+    expect(event.properties.endDate).toEqual(event.properties.date);
     expect(event.properties.kind).toEqual({ enum: expect.arrayContaining(["parcial", "final"]) });
   });
 

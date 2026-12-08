@@ -11,6 +11,7 @@ export function makeEvent(id: string, overrides: Partial<StoredEvent> = {}): Sto
     title: "1er parcial",
     sequence: 1,
     date: null,
+    endDate: null,
     originalText: "",
     yearInferred: false,
     units: null,

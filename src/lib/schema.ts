@@ -18,7 +18,8 @@ export type EventKind = (typeof EVENT_KINDS)[number];
 /** Kinds that count as something to study for in the "this week" view. */
 export const EVALUATION_KINDS: readonly EventKind[] = ["parcial", "recuperatorio", "entrega_tp", "final"];
 
-const isoDate = z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/, "Expected an ISO date (YYYY-MM-DD)"));
+// A new schema on each use: one shared instance becomes a $ref in the JSON schema sent to the API.
+const isoDate = () => z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/, "Expected an ISO date (YYYY-MM-DD)"));
 
 const ExtractedUnitSchema = z.object({
   number: z.int(),
@@ -33,7 +34,9 @@ const ExtractedEventSchema = z.object({
   /** "1er parcial" -> 1. Null when the document does not number it. */
   sequence: z.nullable(z.int()),
   /** Null when the document does not give a date. Never guessed. */
-  date: z.nullable(isoDate),
+  date: z.nullable(isoDate()),
+  /** The last day of a range ("08 al 12/09"), after `date`. Null for a single day. */
+  endDate: z.nullable(isoDate()),
   /** The date exactly as the document wrote it, so a person can check it. */
   originalText: z.string(),
   /** True when the year was not written and came from the term the student picked. */
@@ -70,6 +73,8 @@ const TermSchema = z.object({
 export type Term = z.infer<typeof TermSchema>;
 
 const StoredEventSchema = z.extend(ExtractedEventSchema, {
+  // Events saved before ranges existed have no endDate: they were single days.
+  endDate: z._default(z.nullable(isoDate()), null),
   id: z.string(),
   origins: z.array(OriginSchema),
   editedByHand: z.boolean(),

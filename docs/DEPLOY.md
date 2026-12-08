@@ -38,13 +38,15 @@ the server; nothing with the key reaches the client bundle.
 5. In another browser: upload the same PDF. The status says it is an example answer (fixture mode), or
    "Listo" if a key is set.
 6. Run the end-to-end suite against production; it skips the local server when a URL is given:
-   `E2E_BASE_URL=https://cursada-three.vercel.app npx playwright test` (in PowerShell, set
+   `E2E_BASE_URL=https://cursada-wolkowyski.vercel.app npx playwright test` (in PowerShell, set
    `$env:E2E_BASE_URL` first). All 24 tests, axe and the layout-shift checks included, should pass.
 7. Run Lighthouse (mobile) on the production URL and compare with `docs/AUDIT.md`.
 
 ## Sign-off: first production deploy
 
-Production URL: https://cursada-three.vercel.app. Deployed 2026-12-08 from `main` (`1ab28e2`, then
+Production URL: https://cursada-wolkowyski.vercel.app (added 2026-12-08; the first URL,
+https://cursada-three.vercel.app, still serves the same deploy so links already shared keep working).
+Deployed 2026-12-08 from `main` (`1ab28e2`, then
 `3b646d8` for the docs), Vercel Hobby, no environment variables.
 
 Before deploying:

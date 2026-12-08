@@ -101,7 +101,7 @@ The next real step would be server rendering with stored data, which the design 
 
 ## In production
 
-The same runs against https://cursada-three.vercel.app (Vercel, Hobby plan), Lighthouse mobile with
+The same runs against https://cursada-three.vercel.app, now also https://cursada-wolkowyski.vercel.app (same deploy; Vercel, Hobby plan), Lighthouse mobile with
 simulated throttling, three runs each for the pages with saved data:
 
 | Page              | Visit           | Performance | Accessibility | Best practices | SEO  | LCP    | CLS |

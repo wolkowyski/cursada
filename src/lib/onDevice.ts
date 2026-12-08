@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { findDateRanges } from "./dates";
+import { isExamPeriod } from "./examPeriod";
 import { describeTerm, type ExtractContext } from "./prompt";
 import { ExtractionSchema, type Extraction } from "./schema";
 import { DeviceError, type LanguageModelSession } from "./deviceModel";
@@ -216,13 +218,33 @@ function textWritesDate(source: string, iso: string): boolean {
   return numeric.test(source) || named.test(source);
 }
 
-/** Never invent dates: a date whose day and month do not appear in the text goes back to "no date yet". */
+/**
+ * Never invent dates: a date whose day and month do not appear in the text goes back to "no date
+ * yet". A date inside a range the text writes ("08 al 12/09") becomes that range, read by code:
+ * the first day is never written as DD/MM there, and the model is not asked for the last one.
+ */
 export function guardDates(extraction: Extraction, source: string, termYear?: number): Extraction {
   return {
     ...extraction,
     events: extraction.events.map((event) => {
       if (event.date === null) return event;
-      if (!textWritesDate(source, event.date)) return { ...event, date: null, yearInferred: false };
+      const date = event.date;
+      const year = termYear ?? Number(date.slice(0, 4));
+      // The range is looked up on the same day and month in the term's year: the model's year may be off.
+      const sameDay = `${year}${date.slice(4)}`;
+      // A day inside the range that another line writes on its own ("Jueves 10/09 Entrega") is that day.
+      const range = findDateRanges(source, year).find(
+        (r) =>
+          sameDay >= r.start &&
+          sameDay <= r.end &&
+          (sameDay === r.start || sameDay === r.end || !textWritesDate(source, sameDay)),
+      );
+      if (range) {
+        const yearInferred =
+          !range.text.includes(range.start.slice(0, 4)) && !range.text.includes(`/${range.start.slice(2, 4)}`);
+        return { ...event, date: range.start, endDate: range.end, yearInferred };
+      }
+      if (!textWritesDate(source, date)) return { ...event, date: null, endDate: null, yearInferred: false };
       return termYear === undefined ? event : fixYear(event, source, termYear);
     }),
   };
@@ -270,13 +292,60 @@ const ROMAN = ["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", 
 
 function textNamesUnit(source: string, number: number): boolean {
   const names = [String(number), ROMAN[number]].filter(Boolean).join("|");
-  return new RegExp(`unidad(?:es)?\\s*(?:n\\s*[°º.]?\\s*)?(?:${names})(?![\\w])`, "i").test(source);
+  // "Unidad 3", "UNIDAD N° III", "Unidad Temática I" (how the SO plan lists them), "Unidad didáctica 2".
+  return new RegExp(
+    `unidad(?:es)?\\s*(?:(?:tem[aá]tica|did[aá]ctica)\\s+)?(?:n\\s*[°º.]?\\s*)?(?:${names})(?![\\w])`,
+    "i",
+  ).test(source);
+}
+
+// A unit heading: "Unidad Temática II – Administración de memoria", "UNIDAD 3: Procesos". In a
+// schedule it can follow the date on the same line ("Martes 11/08 Unidad I: Introducción").
+const UNIT_HEADING =
+  /(?<![\p{L}])unidad\s*(?:(?:tem[aá]tica|did[aá]ctica)\s+)?(?:n\s*[°º.]?\s*)?([ivx]+|\d{1,2})\s*[-–:.]\s*([^\n]*)/giu;
+
+type UnitSection = { number: number; title: string; text: string };
+
+/** Each unit the text writes a heading for, with its title and the text under its headings. */
+function unitSections(source: string): UnitSection[] {
+  const matches = [...source.matchAll(UNIT_HEADING)];
+  const sections: UnitSection[] = [];
+  matches.forEach((match, i) => {
+    const written = (match[1] as string).toLowerCase();
+    const number = /^\d+$/.test(written) ? Number(written) : ROMAN.indexOf(written);
+    if (number <= 0) return;
+    const text = fold(source.slice(match.index, matches[i + 1]?.index ?? source.length));
+    const same = sections.find((s) => s.number === number);
+    if (same) same.text += ` ${text}`;
+    else sections.push({ number, title: (match[2] as string).trim(), text });
+  });
+  return sections;
+}
+
+/**
+ * The small model can copy a unit right but number it wrong (the SO plan came back as units 10 to
+ * 17, then 20 to 26, all titled "Planificación Anual"). A unit whose number the text never names
+ * takes the number and title of the heading whose text holds most of its topics.
+ */
+function renumberUnits(units: Extraction["units"], source: string): Extraction["units"] {
+  const sections = unitSections(source);
+  return units.map((unit) => {
+    if (textNamesUnit(source, unit.number)) return unit;
+    const topics = unit.topics.map(fold).filter(Boolean);
+    let best: UnitSection | null = null;
+    let bestScore = 0;
+    for (const section of sections) {
+      const score = topics.filter((topic) => section.text.includes(topic)).length;
+      if (score > bestScore) [best, bestScore] = [section, score];
+    }
+    return best ? { ...unit, number: best.number, title: best.title } : unit;
+  });
 }
 
 /** Drops units the text never names ("Unidad 3", "UNIDAD III") and topics it never writes. */
 export function guardUnits(units: Extraction["units"], source: string): Extraction["units"] {
   const text = fold(source);
-  return units
+  return renumberUnits(units, source)
     .filter((unit) => textNamesUnit(source, unit.number))
     .map((unit) => ({ ...unit, topics: unit.topics.filter((topic) => fold(topic) && text.includes(fold(topic))) }));
 }
@@ -318,11 +387,25 @@ type DeviceAnswer = {
 function kindFromTitle(title: string): DeviceKind | null {
   const text = fold(title);
   if (text.includes("recuperatorio")) return "recuperatorio";
+  // A call for finals is a period of the faculty, not an evaluation of this course.
+  if (isExamPeriod(title)) return "otro";
   if (text.includes("laboratorio")) return "laboratorio";
   if (text.includes("parcial") && !text.includes("entrega parcial")) return "parcial";
   if (/coloquio|defensa|entrega|\btpi?\b|trabajo (?:practico|final)/.test(text)) return "entrega_tp";
   if (/feriado|asueto|receso|sin clases?/.test(text)) return "feriado";
   return null;
+}
+
+/**
+ * "Martes 20/10 – Exámenes 5to Llamado" came back as a final titled "Exámenes": the title lost the
+ * call, but the dated line it came from still has it. Only a "final" is checked, so a parcial that
+ * shares a block with other text keeps its kind.
+ */
+function markCallForFinals(event: Extraction["events"][number], blocks: string): Extraction["events"][number] {
+  if (event.kind !== "final" || event.date === null) return event;
+  const date = event.date;
+  const line = blocks.split("\n").find((block) => textWritesDate(block, date) && isExamPeriod(block));
+  return line ? { ...event, kind: "otro" } : event;
 }
 
 /** The small model's answer in the shape the rest of the app uses. */
@@ -333,6 +416,8 @@ function toExtraction(answer: DeviceAnswer): Extraction {
     events: (answer.events ?? []).map((e) => ({
       ...e,
       kind: kindFromTitle(e.title) ?? e.kind,
+      // The small model is not asked for the end of a range; guardDates reads it from the text.
+      endDate: null,
       yearInferred: e.date !== null && !e.originalText.includes(e.date.slice(0, 4)) && !writesShortYear(e),
       modality: null,
       page: null,
@@ -446,7 +531,8 @@ export async function extractOnDevice(
         const prompt = `${DEVICE_INSTRUCTIONS.events}\n${contextLine(ctx)}\n\nLíneas:\n${task.text}`;
         const answer = toExtraction(await askOnce(session, prompt, DeviceEventsSchema, timeoutMs));
         const guarded = guardDates(answer, task.text, ctx.term.year);
-        answers.push({ ...guarded, events: guarded.events.filter((e) => !isOrdinaryClass(e)) });
+        const kept = guarded.events.filter((e) => !isOrdinaryClass(e));
+        answers.push({ ...guarded, events: kept.map((e) => markCallForFinals(e, task.text)) });
       } else {
         const prompt = `${DEVICE_INSTRUCTIONS.details}\n${contextLine(ctx)}\n\nTexto:\n${task.text}`;
         const answer = toExtraction(await askOnce(session, prompt, DeviceDetailsSchema, timeoutMs));

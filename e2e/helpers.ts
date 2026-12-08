@@ -20,6 +20,7 @@ export function parcial(date: string, units: number[] = [1]): Extraction["events
     title: "1er parcial",
     sequence: 1,
     date,
+    endDate: null,
     originalText: date,
     yearInferred: false,
     units,

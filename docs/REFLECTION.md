@@ -17,6 +17,13 @@ question I actually ask on a Sunday night: what is coming this week, and which u
   planning it labelled every schedule row a class and found no exam. Each guard in `onDevice.ts` (find
   dates with code, filter by keywords, drop dates and units the text never wrote) came from a failure
   the eval showed, and the eval shows the result: 0 invented dates on all three documents.
+- **Reading date ranges in code.** An exam week written "08 al 12/09" used to vanish: the guard that
+  drops invented dates looked for "08/09" and the text never writes it. Plain code now reads the range
+  and the event keeps its first and last day, so "this week" shows it until it ends. The eval found
+  the bug and showed the fix: the range comes back in every run since. Nano labelled that week a
+  final, which put a faculty-wide call for finals in the countdown as if the student had to sit it. A
+  title rule now makes a call for finals "otro", and the home page shows it as a note: classes usually
+  stop those days, so sign up for the final a few days before.
 - **Auditing the pages people return to.** Lighthouse CI scored every page 100 on performance, but it
   opens them empty. With saved data, the home page jumped (layout shift 0.457). A script that seeds the
   data before measuring found it, and an end-to-end test now guards it.
@@ -32,16 +39,25 @@ question I actually ask on a Sunday night: what is coming this week, and which u
   the answer in markdown, or never stopped writing; `enum` and `pattern` in the schema could stall it for
   minutes. Free-text fields normalized in code, bounded numbers, timeouts with one retry and dropping a
   failed part instead of the whole read made it dependable.
-- **It still misses things.** Exam ranges ("08 al 12/09") and some deliveries are lost, and a staff
-  meeting can come out as an exam. The app asks the student to check dates against the document, and
+- **A guard that was too strict, and a model that numbers at random.** Units fell from 8/8 to 3/8
+  between two measurements. The rule that drops invented units knew "Unidad 3" and "UNIDAD III", but
+  the Sistemas Operativos plan writes "Unidad Temática I". Fixing that was not enough. Logging what
+  Nano returned for each part showed the real cause: it copied the list and the topics right but
+  numbered them 10 to 17 in one run and 20 to 26 in the next. Now a unit with an invented number
+  takes the number of the heading its topics are written under. Two lessons: test a guard with the
+  real documents' wording, and look at the model's raw answer before guessing.
+- **One run is not a score.** The same PDF gave 11, 11, 8, 7, 6 and 9 dated events out of 16 in six
+  runs. I first compared single runs, which made noise look like a regression or a fix. The docs now
+  give the range.
+- **It still misses things.** Some deliveries are lost, and a staff meeting can come out as an exam. The app asks the student to check dates against the document, and
   every date keeps the text it came from so that check is quick.
 
 ## What I would change
 
 - Decide the running cost before the architecture, and write it in the brief.
-- Build the eval before the reader, with the real documents from the start.
+- Build the eval before the reader, with the real documents from the start, and run each document
+  several times: a small model's score moves between runs.
 - Measure performance with realistic state from the first Lighthouse run, not only empty pages.
-- Parse date ranges in code, like single dates, instead of leaving them to the model.
 
 ## What I learned
 

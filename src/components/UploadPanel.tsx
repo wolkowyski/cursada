@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { formatShort, todayIso } from "@/lib/dates";
+import { formatRange, todayIso } from "@/lib/dates";
 import { ERROR_COPY, type UploadErrorCode } from "@/lib/errorCopy";
 import { DEVICE_MAX_BYTES, MAX_TOTAL_BYTES, type ExtractResponse } from "@/lib/extractContract";
 import {
@@ -233,7 +233,7 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
         <ul aria-label="Lo que se encontró" className="grid list-disc gap-1 pl-6">
           {phase.extraction.events.map((event) => (
             <li key={`${event.kind}-${event.title}-${event.date ?? "sin-fecha"}`}>
-              {event.title}: {event.date ? formatShort(event.date) : "sin fecha todavía"}
+              {event.title}: {event.date ? formatRange(event.date, event.endDate) : "sin fecha todavía"}
             </li>
           ))}
         </ul>

@@ -17,7 +17,13 @@ test("saves the edited fields", async () => {
   await user.clear(units);
   await user.type(units, "1, 2");
   await user.click(screen.getByRole("button", { name: "Guardar" }));
-  expect(onSave).toHaveBeenCalledWith({ title: "1er parcial", kind: "parcial", date: "2026-05-11", units: [1, 2] });
+  expect(onSave).toHaveBeenCalledWith({
+    title: "1er parcial",
+    kind: "parcial",
+    date: "2026-05-11",
+    endDate: null,
+    units: [1, 2],
+  });
 });
 
 test("an emptied date and units are saved as unknown", async () => {
@@ -28,6 +34,15 @@ test("an emptied date and units are saved as unknown", async () => {
   await user.clear(screen.getByRole("textbox", { name: /Unidades que entran/ }));
   await user.click(screen.getByRole("button", { name: "Guardar" }));
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ date: null, units: null }));
+});
+
+test("saves the last day of a range", async () => {
+  const user = userEvent.setup();
+  const onSave = vi.fn();
+  render(<EditEventDialog event={event} onSave={onSave} onClose={() => {}} />);
+  await user.type(screen.getByLabelText("Hasta (si dura varios días)"), "2026-05-15");
+  await user.click(screen.getByRole("button", { name: "Guardar" }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-05-11", endDate: "2026-05-15" }));
 });
 
 test("cancel closes without saving", async () => {

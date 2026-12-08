@@ -12,11 +12,12 @@ export function subjectToExtraction(subject: Subject): Extraction {
     subjectName: subject.name,
     units: subject.units.map(({ number, title, topics, hours }) => ({ number, title, topics, hours })),
     events: subject.events.map(
-      ({ kind, title, sequence, date, originalText, yearInferred, units, modality, page }) => ({
+      ({ kind, title, sequence, date, endDate, originalText, yearInferred, units, modality, page }) => ({
         kind,
         title,
         sequence,
         date,
+        endDate,
         originalText,
         yearInferred,
         units,

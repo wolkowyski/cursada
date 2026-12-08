@@ -37,10 +37,35 @@ Lo que se aprendió probando el modelo, y qué cambió en `src/lib/onDevice.ts` 
 | Las tiras de espacios de las tablas del PDF hacían todo más lento (68 s contra 29 s en la misma parte). | Se colapsan los espacios antes de mandar el texto.                                                                               |
 | Puso año 2020 a una fecha que el texto escribe sin año.                                                 | Un año no escrito que no es el del cuatrimestre (o el siguiente) vuelve al del cuatrimestre, marcado como supuesto.              |
 | Respuestas envueltas en bloques de código markdown.                                                     | Se quitan antes de validar.                                                                                                      |
+| Perdía los rangos ("08 al 12/09"): el guard buscaba "08/09" escrito y lo descartaba.                    | El código lee los rangos (`findDateRanges`); una fecha dentro de un rango escrito queda con su primer y último día.              |
+| Etiquetaba como "final" los llamados a exámenes finales de toda la facultad.                            | Un título o una línea con "llamado" o "mesa de exámenes" deja el evento como "otro"; la app lo muestra como aviso.               |
+| Numeraba mal una lista de unidades bien copiada (10 a 17, "Planificación Anual").                       | Una unidad con número inventado toma el del encabezado bajo el cual están sus temas ("Unidad Temática I").                       |
+
+Rangos de fechas (2026-12-08, segunda medición): antes, la semana de exámenes "08 al 12/09" se perdía. Ahora
+vuelve con su primer y último día (mar 08/09 al sáb 12/09) en todas las lecturas que se hicieron después del
+cambio.
+
+Mesas de examen y unidades (2026-12-08, tercera medición, seis lecturas de Sistemas Operativos):
+
+- Nano etiquetaba los llamados a exámenes finales como "final", y así aparecían en "Esta semana estudiá esto"
+  con cuenta regresiva, como si el estudiante tuviera que rendir. Ahora un título o una línea con "llamado",
+  "mesa de exámenes" o "exámenes finales" deja el evento como "otro", y la página principal lo muestra como un
+  aviso: suele no haber clases y conviene anotarse unos días antes. Los dos llamados del documento salen bien
+  en las cuatro lecturas posteriores al cambio.
+- Las unidades habían bajado de 8/8 a 3/8. Había dos causas. El plan escribe "Unidad Temática I", y el guard
+  solo reconocía "Unidad I". Además, Nano copiaba bien la lista y los temas, pero numeraba mal: 10 a 17 en una
+  lectura, 20 a 26 en otra, todas con el título "Planificación Anual". Ahora una unidad con número inventado
+  toma el número y el título del encabezado bajo el cual están escritos sus temas. Resultado: 8/8, con los
+  títulos del documento, en las dos lecturas posteriores al arreglo.
+- Los eventos con fecha varían mucho entre lecturas del mismo PDF: 11 y 11 de 16 en las dos lecturas
+  anteriores, y 8, 7, 6 y 9 en las cuatro de hoy. Los cambios de hoy solo pasan a "otro" un evento que Nano
+  etiquetó como "final" y que es un llamado a exámenes. Los que faltan en las lecturas nuevas son otros: el
+  2.º parcial en dos lecturas, los coloquios del TPI en las cuatro y varias entregas del laboratorio. La
+  tabla de abajo es la última lectura, no la mejor.
 
 Lo que todavía falla: en Bases de Datos se pierde la defensa del trabajo final (comparte la fila con el
-recuperatorio); en Sistemas Operativos se pierden los exámenes finales (escritos como rango, "08 al 12/09") y
-algunas entregas del TPI, y aparecen eventos de más (por ejemplo, una reunión de cátedra tomada como
+recuperatorio). En Sistemas Operativos el resultado cambia de una lectura a otra: se pierden entregas del TPI y
+del laboratorio, a veces un parcial, y aparecen eventos de más (por ejemplo, una reunión de cátedra tomada como
 recuperatorio). Por eso la app pide revisar las fechas contra el documento.
 
 <!-- eval:gemini-nano -->
@@ -52,7 +77,7 @@ Corrida: 2026-12-08
 | Documento           | Eventos con fecha acertados | Fechas inventadas | Unidades acertadas | Tokens (entrada / salida) | Costo estimado |
 | ------------------- | --------------------------- | ----------------- | ------------------ | ------------------------- | -------------- |
 | Bases de Datos      | 4/5                         | 0                 | 8/8                | 0 / 0                     | gratis         |
-| Sistemas Operativos | 11/16                       | 0                 | 8/8                | 0 / 0                     | gratis         |
+| Sistemas Operativos | 9/16                        | 0                 | 8/8                | 0 / 0                     | gratis         |
 | Análisis Numérico   | 0/0                         | 0                 | 6/6                | 0 / 0                     | gratis         |
 
 Leído en el navegador: sin tokens facturados, costo cero.

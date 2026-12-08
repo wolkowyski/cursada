@@ -23,6 +23,62 @@ test("says when nobody knows yet which units an evaluation covers", () => {
   expect(screen.getByText("Todavía no se sabe qué unidades entran.")).toBeInTheDocument();
 });
 
+test("a range that already started reads as under way until its last day", () => {
+  const so = makeSubject("so", "Sistemas Operativos", {
+    events: [makeEvent("wk", { title: "Semana de parciales", date: "2026-09-08", endDate: "2026-09-12" })],
+  });
+  render(<ThisWeek subjects={[so]} today="2026-09-10" />);
+  expect(screen.getByRole("article", { name: /Sistemas Operativos/ })).toHaveTextContent(
+    "Semana de parciales en curso, hasta sáb 12/09",
+  );
+});
+
+test("a range that has not started shows both days", () => {
+  const so = makeSubject("so", "Sistemas Operativos", {
+    events: [makeEvent("wk", { title: "Semana de parciales", date: "2026-09-08", endDate: "2026-09-12" })],
+  });
+  render(<ThisWeek subjects={[so]} today="2026-09-05" />);
+  expect(screen.getByRole("article", { name: /Sistemas Operativos/ })).toHaveTextContent(
+    "Semana de parciales en 3 días (mar 08/09 al sáb 12/09)",
+  );
+});
+
+test("a call for finals coming up shows a note, not a countdown", () => {
+  const so = makeSubject("so", "Sistemas Operativos", {
+    events: [
+      makeEvent("ll", {
+        kind: "otro",
+        title: "Exámenes finales, 4.º llamado",
+        sequence: null,
+        date: "2026-09-08",
+        endDate: "2026-09-12",
+      }),
+    ],
+  });
+  render(<ThisWeek subjects={[so]} today="2026-09-01" />);
+  const note = screen.getByRole("note", { name: "Mesa de exámenes" });
+  expect(note).toHaveTextContent("mar 08/09 al sáb 12/09");
+  expect(note).toHaveTextContent("suele no haber clases");
+  expect(note).toHaveTextContent("anotate unos días antes");
+  expect(screen.queryByRole("article")).not.toBeInTheDocument();
+});
+
+test("a call for finals under way says until when", () => {
+  const so = makeSubject("so", "Sistemas Operativos", {
+    events: [
+      makeEvent("ll", {
+        kind: "otro",
+        title: "Mesa de exámenes",
+        sequence: null,
+        date: "2026-09-08",
+        endDate: "2026-09-12",
+      }),
+    ],
+  });
+  render(<ThisWeek subjects={[so]} today="2026-09-10" />);
+  expect(screen.getByRole("note", { name: "Mesa de exámenes" })).toHaveTextContent("en curso, hasta sáb 12/09");
+});
+
 test("an evaluation tomorrow reads as tomorrow", () => {
   render(<ThisWeek subjects={[basesDeDatos]} today="2026-05-10" />);
   expect(screen.getByRole("article", { name: /Bases de Datos/ })).toHaveTextContent("1er parcial mañana");

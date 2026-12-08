@@ -21,6 +21,7 @@ function got(events: Partial<Extraction["events"][number]>[], units: number[] = 
       title: "",
       sequence: null,
       date: null,
+      endDate: null,
       originalText: "",
       yearInferred: false,
       units: null,

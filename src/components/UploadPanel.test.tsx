@@ -24,6 +24,7 @@ const extraction: Extraction = {
       title: "1er parcial",
       sequence: 1,
       date: "2026-05-11",
+      endDate: null,
       originalText: "11/05",
       yearInferred: true,
       units: [1],

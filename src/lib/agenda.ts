@@ -1,4 +1,5 @@
 import { addDays, daysBetween, weekStart } from "./dates";
+import { isExamPeriod } from "./examPeriod";
 import { EVALUATION_KINDS, type Pending, type StoredEvent, type StoredUnit, type Subject } from "./schema";
 
 export type AgendaItem = { subjectId: string; subjectName: string; event: StoredEvent };
@@ -9,9 +10,14 @@ export type StudyFocus = {
   subjectName: string;
   event: StoredEvent;
   daysLeft: number;
+  /** A range that started before today and has not ended: its daysLeft is 0. */
+  underway: boolean;
   units: StoredUnit[];
   unitsUnknown: boolean;
 };
+
+/** A call for finals, once even when several subjects name it. */
+export type ExamPeriod = { start: string; end: string | null; underway: boolean; subjectNames: string[] };
 
 /** How far ahead the study focus looks for the next evaluation. */
 export const FOCUS_WINDOW_DAYS = 21;
@@ -44,9 +50,33 @@ export function buildAgenda(
   };
 }
 
+// A range ("08 al 12/09") counts from its first day until its last one.
+function inWindow(event: StoredEvent, today: string, days: number): boolean {
+  return event.date !== null && (event.endDate ?? event.date) >= today && event.date <= addDays(today, days - 1);
+}
+
+/**
+ * Calls for finals in the next three weeks, so there is time to sign up. Read from the title, not
+ * the kind: the kind may be wrong, or the student may have set it to "final" to study for one.
+ */
+export function examPeriods(subjects: Subject[], today: string): ExamPeriod[] {
+  const periods = new Map<string, ExamPeriod>();
+  for (const item of items(subjects)) {
+    const { event } = item;
+    if (!isExamPeriod(event.title) || !inWindow(event, today, FOCUS_WINDOW_DAYS)) continue;
+    const start = event.date as string;
+    const key = `${start}/${event.endDate ?? ""}`;
+    const period = periods.get(key) ?? { start, end: event.endDate, underway: start < today, subjectNames: [] };
+    if (!period.subjectNames.includes(item.subjectName)) period.subjectNames.push(item.subjectName);
+    periods.set(key, period);
+  }
+  return [...periods.values()]
+    .map((p) => ({ ...p, subjectNames: p.subjectNames.sort((a, b) => a.localeCompare(b, "es")) }))
+    .sort((a, b) => a.start.localeCompare(b.start));
+}
+
 export function thisWeek(subjects: Subject[], today: string): { next7Days: AgendaItem[]; focus: StudyFocus[] } {
-  const inRange = (item: AgendaItem, days: number) =>
-    item.event.date !== null && item.event.date >= today && item.event.date <= addDays(today, days - 1);
+  const inRange = (item: AgendaItem, days: number) => inWindow(item.event, today, days);
 
   const next7Days = items(subjects)
     .filter((i) => i.event.kind !== "clase" && inRange(i, 7))
@@ -63,7 +93,8 @@ export function thisWeek(subjects: Subject[], today: string): { next7Days: Agend
       subjectId: subject.id,
       subjectName: subject.name,
       event: next.event,
-      daysLeft: daysBetween(today, next.event.date as string),
+      daysLeft: Math.max(0, daysBetween(today, next.event.date as string)),
+      underway: (next.event.date as string) < today,
       units: covered === null ? [] : subject.units.filter((u) => covered.includes(u.number)),
       unitsUnknown: covered === null,
     });

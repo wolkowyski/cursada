@@ -4,7 +4,13 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { KIND_LABEL } from "@/lib/labels";
 import { EVENT_KINDS, type EventKind, type StoredEvent } from "@/lib/schema";
 
-export type EventEdit = { title: string; kind: EventKind; date: string | null; units: number[] | null };
+export type EventEdit = {
+  title: string;
+  kind: EventKind;
+  date: string | null;
+  endDate: string | null;
+  units: number[] | null;
+};
 
 function parseUnits(text: string): number[] | null | "invalid" {
   const trimmed = text.trim();
@@ -29,6 +35,7 @@ export function EditEventDialog({
   const [title, setTitle] = useState(event.title);
   const [kind, setKind] = useState<EventKind>(event.kind);
   const [date, setDate] = useState(event.date ?? "");
+  const [endDate, setEndDate] = useState(event.endDate ?? "");
   const [units, setUnits] = useState(event.units?.join(", ") ?? "");
   const [unitsError, setUnitsError] = useState(false);
 
@@ -44,7 +51,7 @@ export function EditEventDialog({
       setUnitsError(true);
       return;
     }
-    onSave({ title: title.trim() || event.title, kind, date: date || null, units: parsed });
+    onSave({ title: title.trim() || event.title, kind, date: date || null, endDate: endDate || null, units: parsed });
   }
 
   return (
@@ -75,6 +82,16 @@ export function EditEventDialog({
         <div className="field">
           <label htmlFor={`${id}-date`}>Fecha</label>
           <input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-end`}>Hasta (si dura varios días)</label>
+          <input
+            id={`${id}-end`}
+            type="date"
+            value={endDate}
+            min={date || undefined}
+            onChange={(e) => setEndDate(e.target.value)}
+          />
         </div>
         <div className="field">
           <label htmlFor={`${id}-units`}>Unidades que entran (números separados por comas)</label>

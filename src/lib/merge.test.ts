@@ -34,6 +34,7 @@ function parcial(sequence: number, date: string | null, overrides: Partial<Extra
     title: `${sequence}er parcial`,
     sequence,
     date,
+    endDate: null,
     originalText: date ?? "a confirmar",
     yearInferred: false,
     units: null,
@@ -137,6 +138,38 @@ describe("mergeExtraction", () => {
     expect(second.conflicts).toEqual([]);
   });
 
+  test("a range from a later document adds its last day without a conflict", () => {
+    const newId = idGenerator();
+    const week = (endDate: string | null) => ({ ...basesDeDatos, events: [parcial(1, "2026-09-08", { endDate })] });
+    const first = mergeExtraction(emptySubject("Sistemas Operativos"), week(null), doc("d1"), newId);
+    const second = mergeExtraction(first, week("2026-09-12"), doc("d2"), newId);
+    expect(second.events[0]?.endDate).toBe("2026-09-12");
+    expect(second.conflicts).toEqual([]);
+    // A different last day alone is not worth a conflict: the first one read stays.
+    const third = mergeExtraction(second, week("2026-09-11"), doc("d3"), newId);
+    expect(third.events[0]?.endDate).toBe("2026-09-12");
+    expect(third.conflicts).toEqual([]);
+  });
+
+  test("drops a last day that is not after the first", () => {
+    const backwards = { ...basesDeDatos, events: [parcial(1, "2026-09-12", { endDate: "2026-09-08" })] };
+    const merged = mergeExtraction(emptySubject("SO"), backwards, doc("d1"), idGenerator());
+    expect(merged.events[0]).toMatchObject({ date: "2026-09-12", endDate: null });
+  });
+
+  test("an unknown date filled in by a range gets both days", () => {
+    const newId = idGenerator();
+    const first = mergeExtraction(
+      emptySubject("SO"),
+      { ...basesDeDatos, events: [parcial(1, null)] },
+      doc("d1"),
+      newId,
+    );
+    const ranged = { ...basesDeDatos, events: [parcial(1, "2026-09-08", { endDate: "2026-09-12" })] };
+    const second = mergeExtraction(first, ranged, doc("d2"), newId);
+    expect(second.events[0]).toMatchObject({ date: "2026-09-08", endDate: "2026-09-12" });
+  });
+
   test("a new topic is added to an existing unit", () => {
     const newId = idGenerator();
     const first = mergeExtraction(emptySubject("Bases de Datos"), basesDeDatos, doc("d1"), newId);
@@ -193,6 +226,20 @@ describe("resolveConflict", () => {
     expect(resolved.conflicts).toEqual([]);
   });
 
+  test("choosing an incoming first day after the range's last day drops the last day", () => {
+    const newId = idGenerator();
+    const ranged = { ...basesDeDatos, events: [parcial(1, "2026-05-11", { endDate: "2026-05-15" })] };
+    const merged = mergeExtraction(emptySubject("Bases de Datos"), ranged, doc("d1"), newId);
+    const withConflict = mergeExtraction(
+      merged,
+      { ...basesDeDatos, events: [parcial(1, "2026-05-18")] },
+      doc("d2"),
+      newId,
+    );
+    const resolved = resolveConflict(withConflict, withConflict.conflicts[0]!.id, "incoming");
+    expect(resolved.events[0]).toMatchObject({ date: "2026-05-18", endDate: null });
+  });
+
   test("keeping the current value only clears the conflict", () => {
     const newId = idGenerator();
     const merged = mergeExtraction(emptySubject("Bases de Datos"), basesDeDatos, doc("d1"), newId);
@@ -209,6 +256,18 @@ describe("resolveConflict", () => {
 });
 
 describe("updateEvent", () => {
+  test("keeps a last day after the first and drops one that is not", () => {
+    const merged = mergeExtraction(emptySubject("SO"), basesDeDatos, doc("d1"), idGenerator());
+    const id = merged.events[0]!.id;
+    expect(updateEvent(merged, id, { date: "2026-09-08", endDate: "2026-09-12" }).events[0]?.endDate).toBe(
+      "2026-09-12",
+    );
+    expect(updateEvent(merged, id, { date: "2026-09-08", endDate: "2026-09-08" }).events[0]?.endDate).toBeNull();
+    // Moving the first day past the last one drops the last one too.
+    const ranged = updateEvent(merged, id, { date: "2026-09-08", endDate: "2026-09-12" });
+    expect(updateEvent(ranged, id, { date: "2026-09-20" }).events[0]?.endDate).toBeNull();
+  });
+
   test("marks the event as edited by hand and drops the inferred-year flag", () => {
     const merged = mergeExtraction(
       emptySubject("Bases de Datos"),

@@ -1,5 +1,5 @@
-import { formatShort } from "@/lib/dates";
-import { thisWeek, type StudyFocus } from "@/lib/agenda";
+import { formatRange, formatShort } from "@/lib/dates";
+import { examPeriods, thisWeek, type ExamPeriod, type StudyFocus } from "@/lib/agenda";
 import { KIND_LABEL } from "@/lib/labels";
 import type { Subject } from "@/lib/schema";
 import { subjectColor, type Highlighter } from "@/lib/subjectColor";
@@ -30,7 +30,9 @@ function Focus({ focus, subject, color }: { focus: StudyFocus; subject: Subject 
           {focus.subjectName}
         </h3>
         <p className="text-lg">
-          {focus.event.title} {when(focus.daysLeft)} ({formatShort(focus.event.date as string)})
+          {focus.underway && focus.event.endDate
+            ? `${focus.event.title} en curso, hasta ${formatShort(focus.event.endDate)}`
+            : `${focus.event.title} ${when(focus.daysLeft)} (${formatRange(focus.event.date as string, focus.event.endDate)})`}
           {focus.event.modality ? `, ${focus.event.modality}` : ""}
         </p>
         {focus.unitsUnknown ? (
@@ -57,14 +59,39 @@ function Focus({ focus, subject, color }: { focus: StudyFocus; subject: Subject 
   );
 }
 
+function ExamNote({ period }: { period: ExamPeriod }) {
+  const id = `exam-${period.start}-${period.end ?? "day"}`;
+  const when =
+    period.underway && period.end
+      ? ` en curso, hasta ${formatShort(period.end)}`
+      : `: ${formatRange(period.start, period.end)}`;
+  return (
+    <div role="note" aria-labelledby={id} className="notice grid gap-1">
+      <p>
+        <strong id={id}>Mesa de exámenes</strong>
+        {when}.
+      </p>
+      <p>
+        Esos días suele no haber clases. Si estás preparando un final, anotate unos días antes y aprovechá para
+        repasarlo.
+      </p>
+      <p className="text-graphite">Figura en {period.subjectNames.join(" y ")}.</p>
+    </div>
+  );
+}
+
 export function ThisWeek({ subjects, today }: { subjects: Subject[]; today: string }) {
   const { focus, next7Days } = thisWeek(subjects, today);
+  const exams = examPeriods(subjects, today);
 
   return (
     <section aria-labelledby="this-week" className="sheet grid gap-6">
       <h2 id="this-week" className="text-3xl font-extrabold sm:text-4xl">
         Esta semana estudiá esto
       </h2>
+      {exams.map((period) => (
+        <ExamNote key={`${period.start}-${period.end}`} period={period} />
+      ))}
       {focus.length === 0 ? (
         <p className="text-lg">
           No hay evaluaciones en las próximas tres semanas. Sumá la planificación de tus materias para ver qué se viene.

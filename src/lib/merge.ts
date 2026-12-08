@@ -8,7 +8,11 @@ import type { Conflict, Extraction, Origin, Pending, SourceDoc, StoredEvent, Sto
 */
 
 type ExtractedEvent = Extraction["events"][number];
-type EventPatch = Partial<Pick<StoredEvent, "date" | "title" | "units" | "kind">>;
+type EventPatch = Partial<Pick<StoredEvent, "date" | "endDate" | "title" | "units" | "kind">>;
+
+/** The last day of a range only counts when it comes after the first. */
+const validEnd = (date: string | null, endDate: string | null) =>
+  date !== null && endDate !== null && endDate > date ? endDate : null;
 
 /** Lowercase, no accents, single spaces: "  1er  Parcial " and "1er parcial" match. */
 export function normalize(text: string): string {
@@ -95,6 +99,7 @@ export function mergeExtraction(
       matched.add(id);
       events.push({
         ...incoming,
+        endDate: validEnd(incoming.date, incoming.endDate),
         id,
         origins: [origin],
         editedByHand: false,
@@ -108,11 +113,15 @@ export function mergeExtraction(
     if (incoming.date !== null) {
       if (current.date === null) {
         current.date = incoming.date;
+        current.endDate = validEnd(incoming.date, incoming.endDate);
         current.originalText = incoming.originalText;
         current.yearInferred = incoming.yearInferred;
         current.outsideTerm = outsideTerm(incoming.date, subject);
         newlyDatedKinds.push(current.kind);
-      } else if (current.date !== incoming.date) {
+      } else if (current.date === incoming.date) {
+        // Conflicts compare the first day only; a last day the event lacked is simply added.
+        current.endDate ??= validEnd(incoming.date, incoming.endDate);
+      } else {
         addConflict({
           target: { type: "event", eventId: current.id },
           field: "date",
@@ -184,7 +193,14 @@ export function resolveConflict(subject: Subject, conflictId: string, choice: "c
     if (e.id !== target.eventId) return e;
     const origins = withOrigin(e.origins, incomingOrigin);
     if (field === "date")
-      return { ...e, date: incoming, yearInferred: false, outsideTerm: outsideTerm(incoming, subject), origins };
+      return {
+        ...e,
+        date: incoming,
+        endDate: validEnd(incoming, e.endDate),
+        yearInferred: false,
+        outsideTerm: outsideTerm(incoming, subject),
+        origins,
+      };
     if (field === "units") return { ...e, units: incoming === "" ? null : incoming.split(", ").map(Number), origins };
     return { ...e, title: incoming, origins };
   });
@@ -195,6 +211,7 @@ export function updateEvent(subject: Subject, eventId: string, patch: EventPatch
   const events = subject.events.map((e) => {
     if (e.id !== eventId) return e;
     const next = { ...e, ...patch, editedByHand: true };
+    next.endDate = validEnd(next.date, next.endDate);
     if (patch.date !== undefined) {
       next.yearInferred = false;
       next.outsideTerm = outsideTerm(patch.date, subject);
