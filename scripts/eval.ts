@@ -1,32 +1,50 @@
 /*
   Measures how well a model extracts the three example documents, against the hand-written answers
-  in src/examples. It calls the real API, so it costs money: run it by hand, never in CI.
+  in src/examples. Results go to docs/eval-results.md, one section per model. Two ways to run it:
 
-    CURSADA_EVAL_DIR="C:/path/to/pdfs" ANTHROPIC_API_KEY=... npx tsx scripts/eval.ts --model claude-opus-5-5
+  1. Free: read the three documents in the app with Chrome's built-in AI, export the data ("Exportar
+     datos"), and score that backup. Nothing is called; the subjects must be named like the examples.
 
-  The original PDFs are not in the repo; CURSADA_EVAL_DIR points at a folder that has them under the
-  file names the examples record. Results go to docs/eval-results.md, one section per model.
+       npx tsx scripts/eval.ts --backup cursada-respaldo.json --label gemini-nano
+
+  2. Paid: call Claude directly. It needs an API key and costs money: run it by hand, never in CI.
+
+       CURSADA_EVAL_DIR="C:/path/to/pdfs" ANTHROPIC_API_KEY=... npx tsx scripts/eval.ts --model claude-opus-5-5
+
+     The original PDFs are not in the repo; CURSADA_EVAL_DIR points at a folder that has them under
+     the file names the examples record.
 */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { EXAMPLES } from "@/examples";
 import { termRange } from "@/lib/dates";
+import { importState } from "@/lib/storage";
 import { extractWithClaude, ExtractError } from "@/server/extract";
+import { subjectToExtraction } from "@/server/fixtures";
 // Every date written anywhere in each document, classes and meetings included: a returned date
 // that is not in this list was invented.
 import documentDates from "./eval-dates.json";
-import { estimateCostUsd, scoreExtraction, upsertSection, type Score } from "./evalScore";
+import { estimateCostUsd, findBackupSubject, scoreExtraction, upsertSection, type Score } from "./evalScore";
 
 type Row = { subject: string; score?: Score; error?: string; inputTokens: number; outputTokens: number };
 
 const RESULTS_FILE = path.join("docs", "eval-results.md");
 
+const datesFor = (id: string) => (documentDates as Record<string, string[]>)[id] ?? [];
+
 async function main() {
-  const { values } = parseArgs({ options: { model: { type: "string" } } });
+  const { values } = parseArgs({
+    options: { model: { type: "string" }, backup: { type: "string" }, label: { type: "string" } },
+  });
+  if (values.backup) return scoreBackup(values.backup, values.label ?? "backup");
+
   const model = values.model;
   const dir = process.env.CURSADA_EVAL_DIR;
-  if (!model || !dir) throw new Error("Usage: CURSADA_EVAL_DIR=<folder> npx tsx scripts/eval.ts --model <id>");
+  if (!model || !dir)
+    throw new Error(
+      "Usage: npx tsx scripts/eval.ts --backup <file> --label <name>\n   or: CURSADA_EVAL_DIR=<folder> npx tsx scripts/eval.ts --model <id>",
+    );
 
   const rows: Row[] = [];
   for (const subject of EXAMPLES) {
@@ -39,8 +57,11 @@ async function main() {
         { blocks: [{ type: "document", source: { type: "base64", media_type: "application/pdf", data } }], ctx },
         { model },
       );
-      const dates = (documentDates as Record<string, string[]>)[subject.id] ?? [];
-      rows.push({ subject: subject.name, score: scoreExtraction(subject, result.extraction, dates), ...result.usage });
+      rows.push({
+        subject: subject.name,
+        score: scoreExtraction(subject, result.extraction, datesFor(subject.id)),
+        ...result.usage,
+      });
       console.log("ok");
     } catch (error) {
       const code = error instanceof ExtractError ? error.code : String(error);
@@ -54,8 +75,22 @@ async function main() {
   await saveSection(model, section);
 }
 
-function renderSection(model: string, rows: Row[]): string {
-  const usd = (n: number | null) => (n === null ? "n/d" : `US$ ${n.toFixed(4)}`);
+/** Scores what the app itself read and saved: the free path, with no model call from here. */
+async function scoreBackup(file: string, label: string) {
+  const state = importState(await readFile(file, "utf8"));
+  const rows: Row[] = EXAMPLES.map((expected) => {
+    const read = findBackupSubject(expected, state.subjects);
+    if (!read) return { subject: expected.name, error: "no está en el respaldo", inputTokens: 0, outputTokens: 0 };
+    const score = scoreExtraction(expected, subjectToExtraction(read), datesFor(expected.id));
+    return { subject: expected.name, score, inputTokens: 0, outputTokens: 0 };
+  });
+  const section = renderSection(label, rows, true);
+  console.log(section);
+  await saveSection(label, section);
+}
+
+function renderSection(model: string, rows: Row[], free = false): string {
+  const usd = (n: number | null) => (free ? "gratis" : n === null ? "n/d" : `US$ ${n.toFixed(4)}`);
   const lines = [
     `## ${model}`,
     "",
@@ -83,7 +118,12 @@ function renderSection(model: string, rows: Row[]): string {
       outputTokens: 0,
     },
   );
-  lines.push("", `Total: ${total.inputTokens} / ${total.outputTokens} tokens, ${usd(estimateCostUsd(model, total))}.`);
+  lines.push(
+    "",
+    free
+      ? "Leído en el navegador: sin tokens facturados, costo cero."
+      : `Total: ${total.inputTokens} / ${total.outputTokens} tokens, ${usd(estimateCostUsd(model, total))}.`,
+  );
   return lines.join("\n");
 }
 
@@ -93,7 +133,7 @@ async function saveSection(model: string, section: string) {
   try {
     current = await readFile(RESULTS_FILE, "utf8");
   } catch {
-    current = "# Evaluación de la extracción\n\nGenerado por `scripts/eval.ts`. Se corre a mano: cuesta plata.\n";
+    current = "# Evaluación de la extracción\n\nGenerado por `scripts/eval.ts`. Se corre a mano.\n";
   }
   const next = upsertSection(current, model, section);
   await mkdir(path.dirname(RESULTS_FILE), { recursive: true });

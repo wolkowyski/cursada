@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Extraction } from "@/lib/schema";
 import { makeEvent, makeSubject, makeUnit } from "@/test/factories";
-import { estimateCostUsd, scoreExtraction, upsertSection } from "./evalScore";
+import { estimateCostUsd, findBackupSubject, scoreExtraction, upsertSection } from "./evalScore";
 
 const expected = makeSubject("ex", "Bases de Datos", {
   units: [makeUnit(1, "Intro"), makeUnit(2, "Modelado"), makeUnit(3, "Relacional")],
@@ -74,4 +74,11 @@ test("replaces only the section of the model that ran", () => {
   expect(updated).toContain("## haiku v2");
   expect(updated).not.toContain("haiku v1");
   expect(updated.indexOf("haiku v2")).toBeLessThan(updated.indexOf("opus v1"));
+});
+
+test("finds the subject a backup holds for an example, by name and ignoring the example itself", () => {
+  const read = makeSubject("s1", "bases de datos");
+  const subjects = [makeSubject("ex-bd", "Bases de Datos"), makeSubject("s2", "Física"), read];
+  expect(findBackupSubject(expected, subjects)).toBe(read);
+  expect(findBackupSubject(makeSubject("ex-an", "Análisis Numérico"), subjects)).toBeUndefined();
 });
