@@ -40,3 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# e2e and Lighthouse output
+/test-results/
+/playwright-report/
+/.lighthouseci/
