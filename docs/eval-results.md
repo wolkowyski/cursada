@@ -28,15 +28,15 @@ al límite de 90 s y se reintentó).
 
 Lo que se aprendió probando el modelo, y qué cambió en `src/lib/onDevice.ts` por eso:
 
-| Problema observado con los PDF reales | Qué se hizo |
-| --- | --- |
+| Problema observado con los PDF reales                                                                   | Qué se hizo                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Con el documento entero, etiquetó las 17 filas del cronograma como clases y no encontró ningún parcial. | Las líneas con fecha se buscan con código, sin IA, y al modelo solo le llegan las que nombran una evaluación, entrega o feriado. |
-| Inventó unidades y temas que el texto no tenía. | Se descarta toda unidad que el texto no nombra ("Unidad 3", "UNIDAD III") y todo tema que no está escrito. |
-| Con `enum` o `pattern` en el esquema, la generación se trababa minutos. | `kind` y `date` van como texto libre y se normalizan en código. |
-| Algunas respuestas nunca terminaban. | Cada pedido tiene un límite de 90 s y un reintento; una parte que falla no tira lo que leyeron las demás. |
-| Las tiras de espacios de las tablas del PDF hacían todo más lento (68 s contra 29 s en la misma parte). | Se colapsan los espacios antes de mandar el texto. |
-| Puso año 2020 a una fecha que el texto escribe sin año. | Un año no escrito que no es el del cuatrimestre (o el siguiente) vuelve al del cuatrimestre, marcado como supuesto. |
-| Respuestas envueltas en bloques de código markdown. | Se quitan antes de validar. |
+| Inventó unidades y temas que el texto no tenía.                                                         | Se descarta toda unidad que el texto no nombra ("Unidad 3", "UNIDAD III") y todo tema que no está escrito.                       |
+| Con `enum` o `pattern` en el esquema, la generación se trababa minutos.                                 | `kind` y `date` van como texto libre y se normalizan en código.                                                                  |
+| Algunas respuestas nunca terminaban.                                                                    | Cada pedido tiene un límite de 90 s y un reintento; una parte que falla no tira lo que leyeron las demás.                        |
+| Las tiras de espacios de las tablas del PDF hacían todo más lento (68 s contra 29 s en la misma parte). | Se colapsan los espacios antes de mandar el texto.                                                                               |
+| Puso año 2020 a una fecha que el texto escribe sin año.                                                 | Un año no escrito que no es el del cuatrimestre (o el siguiente) vuelve al del cuatrimestre, marcado como supuesto.              |
+| Respuestas envueltas en bloques de código markdown.                                                     | Se quitan antes de validar.                                                                                                      |
 
 Lo que todavía falla: en Bases de Datos se pierde la defensa del trabajo final (comparte la fila con el
 recuperatorio); en Sistemas Operativos se pierden los exámenes finales (escritos como rango, "08 al 12/09") y
@@ -44,15 +44,16 @@ algunas entregas del TPI, y aparecen eventos de más (por ejemplo, una reunión 
 recuperatorio). Por eso la app pide revisar las fechas contra el documento.
 
 <!-- eval:gemini-nano -->
+
 ## gemini-nano
 
 Corrida: 2026-12-08
 
-| Documento | Eventos con fecha acertados | Fechas inventadas | Unidades acertadas | Tokens (entrada / salida) | Costo estimado |
-| --- | --- | --- | --- | --- | --- |
-| Bases de Datos | 4/5 | 0 | 8/8 | 0 / 0 | gratis |
-| Sistemas Operativos | 11/16 | 0 | 8/8 | 0 / 0 | gratis |
-| Análisis Numérico | 0/0 | 0 | 6/6 | 0 / 0 | gratis |
+| Documento           | Eventos con fecha acertados | Fechas inventadas | Unidades acertadas | Tokens (entrada / salida) | Costo estimado |
+| ------------------- | --------------------------- | ----------------- | ------------------ | ------------------------- | -------------- |
+| Bases de Datos      | 4/5                         | 0                 | 8/8                | 0 / 0                     | gratis         |
+| Sistemas Operativos | 11/16                       | 0                 | 8/8                | 0 / 0                     | gratis         |
+| Análisis Numérico   | 0/0                         | 0                 | 6/6                | 0 / 0                     | gratis         |
 
 Leído en el navegador: sin tokens facturados, costo cero.
 <!-- /eval:gemini-nano -->
