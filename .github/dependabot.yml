@@ -11,7 +11,7 @@ updates:
       # TypeScript 7 is outside eslint-config-next's peer range; move to it together with Next.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
-      # The types must match the Node the app runs on (22 in CI and on Vercel), not the newest one.
+      # The types must match the Node the app runs on (22 in CI), not the newest one.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
