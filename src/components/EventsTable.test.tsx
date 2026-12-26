@@ -14,10 +14,10 @@ const events = [
 test("lists events by date, undated last, classes hidden", () => {
   render(<EventsTable events={events} onEdit={() => {}} />);
   const rows = screen.getAllByRole("row").slice(1);
-  expect(rows.map((r) => within(r).getAllByRole("cell")[1]?.textContent)).toEqual([
-    "1er parcial",
-    "2do parcial",
-    "Laboratorio 1",
+  expect(rows.map((r) => within(r).getByRole("button").getAttribute("aria-label"))).toEqual([
+    "Editar 1er parcial",
+    "Editar 2do parcial",
+    "Editar Laboratorio 1",
   ]);
   expect(rows[0]).toHaveTextContent("1, 2, 3");
 });

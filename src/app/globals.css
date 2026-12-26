@@ -27,6 +27,8 @@
     background-color: var(--color-paper);
     font-family: var(--font-body);
     line-height: 1.55;
+    /* Names and topics come from the documents, and one long word must not widen the page. */
+    overflow-wrap: anywhere;
   }
 
   h1,
