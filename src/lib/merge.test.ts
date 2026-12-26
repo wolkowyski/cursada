@@ -81,6 +81,52 @@ describe("mergeExtraction", () => {
     expect(mergeExtraction(once, schedule, doc("d1"), newId)).toEqual(once);
   });
 
+  test("another day off in a second document is a new event, while an evaluation that moved is a conflict", () => {
+    const row = (kind: ExtractedEvent["kind"], title: string, date: string) =>
+      parcial(1, date, { kind, title, sequence: null });
+    const newId = idGenerator();
+    const first = {
+      ...basesDeDatos,
+      events: [row("feriado", "Feriado", "2026-05-01"), row("entrega_tp", "Entrega", "2026-05-08")],
+    };
+    const second = {
+      ...basesDeDatos,
+      events: [row("feriado", "Feriado", "2026-05-25"), row("entrega_tp", "Entrega", "2026-05-15")],
+    };
+    const merged = mergeExtraction(
+      mergeExtraction(emptySubject("BD"), first, doc("d1"), newId),
+      second,
+      doc("d2"),
+      newId,
+    );
+    expect(merged.events.map((e) => e.date)).toEqual(["2026-05-01", "2026-05-08", "2026-05-25"]);
+    expect(merged.conflicts).toMatchObject([{ current: "2026-05-08", incoming: "2026-05-15" }]);
+  });
+
+  test("a row that kept its date is matched before one that is new", () => {
+    const entrega = (date: string) => parcial(1, date, { kind: "entrega_tp", title: "Entrega", sequence: null });
+    const newId = idGenerator();
+    const first = mergeExtraction(
+      emptySubject("BD"),
+      { ...basesDeDatos, events: [entrega("2026-05-10")] },
+      doc("d1"),
+      newId,
+    );
+    const both = { ...basesDeDatos, events: [entrega("2026-05-03"), entrega("2026-05-10")] };
+    const merged = mergeExtraction(first, both, doc("d2"), newId);
+    expect(merged.events.map((e) => e.date)).toEqual(["2026-05-10", "2026-05-03"]);
+    expect(merged.conflicts).toEqual([]);
+  });
+
+  test("the same units in another order, or none, are not a conflict", () => {
+    const newId = idGenerator();
+    const first = mergeExtraction(emptySubject("BD"), basesDeDatos, doc("d1"), newId);
+    for (const units of [[3, 2, 1, 1], []]) {
+      const again = { ...basesDeDatos, events: [parcial(1, "2026-05-11", { units })] };
+      expect(mergeExtraction(first, again, doc("d2"), newId).conflicts).toEqual([]);
+    }
+  });
+
   test("keeps where each fact came from", () => {
     const merged = mergeExtraction(emptySubject("Bases de Datos"), basesDeDatos, doc("d1"), idGenerator());
     expect(merged.events[0]?.origins).toEqual([{ documentId: "d1", page: null }]);
@@ -120,6 +166,7 @@ describe("mergeExtraction", () => {
         field: "date",
         current: "2026-05-11",
         incoming: "2026-05-18",
+        incomingEnd: null,
         incomingOrigin: { documentId: "d2", page: null },
       },
     ]);
@@ -238,6 +285,28 @@ describe("resolveConflict", () => {
     );
     const resolved = resolveConflict(withConflict, withConflict.conflicts[0]!.id, "incoming");
     expect(resolved.events[0]).toMatchObject({ date: "2026-05-18", endDate: null });
+  });
+
+  test("choosing a range keeps its last day", () => {
+    const newId = idGenerator();
+    const merged = mergeExtraction(emptySubject("SO"), basesDeDatos, doc("d1"), newId);
+    const week = { ...basesDeDatos, events: [parcial(1, "2026-05-18", { endDate: "2026-05-22" })] };
+    const withConflict = mergeExtraction(merged, week, doc("d2"), newId);
+    const resolved = resolveConflict(withConflict, withConflict.conflicts[0]!.id, "incoming");
+    expect(resolved.events[0]).toMatchObject({ date: "2026-05-18", endDate: "2026-05-22" });
+  });
+
+  test("the conflicts left open compare with the value just chosen or written by hand", () => {
+    const newId = idGenerator();
+    let subject = mergeExtraction(emptySubject("BD"), basesDeDatos, doc("d1"), newId);
+    for (const [id, date] of [
+      ["d2", "2026-05-18"],
+      ["d3", "2026-05-20"],
+    ] as const)
+      subject = mergeExtraction(subject, { ...basesDeDatos, events: [parcial(1, date)] }, doc(id), newId);
+    const chosen = resolveConflict(subject, subject.conflicts[0]!.id, "incoming");
+    expect(chosen.conflicts).toMatchObject([{ current: "2026-05-18", incoming: "2026-05-20" }]);
+    expect(updateEvent(chosen, chosen.events[0]!.id, { date: "2026-05-20" }).conflicts).toEqual([]);
   });
 
   test("keeping the current value only clears the conflict", () => {

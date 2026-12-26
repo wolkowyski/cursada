@@ -1,11 +1,19 @@
-import { formatShort } from "@/lib/dates";
+import { formatRange } from "@/lib/dates";
 import type { Conflict, Subject } from "@/lib/schema";
 
 const FIELD_LABEL: Record<Conflict["field"], string> = { date: "fecha", units: "unidades", title: "título" };
 
-function show(conflict: Conflict, value: string): string {
-  if (conflict.field === "date" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatShort(value);
-  return value === "" ? "sin dato" : value;
+/** What each side says. Dates carry their year only when that is what changes between them. */
+function describe(subject: Subject, conflict: Conflict): { current: string; incoming: string } {
+  const { field, target, current, incoming, incomingEnd } = conflict;
+  if (field !== "date") return { current: current || "sin dato", incoming: incoming || "sin dato" };
+  const event = target.type === "event" ? subject.events.find((e) => e.id === target.eventId) : undefined;
+  const years = [current, incoming].map((iso) => iso.slice(0, 4));
+  const year = (iso: string) => (current && years[0] !== years[1] ? ` de ${iso.slice(0, 4)}` : "");
+  return {
+    current: current ? formatRange(current, event?.endDate ?? null) + year(current) : "sin dato",
+    incoming: formatRange(incoming, incomingEnd) + year(incoming),
+  };
 }
 
 function targetName(subject: Subject, conflict: Conflict): string {
@@ -34,8 +42,7 @@ export function ConflictList({
           const doc = subject.documents.find((d) => d.id === conflict.incomingOrigin.documentId);
           const page = conflict.incomingOrigin.page;
           const source = `${doc?.fileName ?? "Otro documento"}${page !== null ? ` (pág. ${page})` : ""}`;
-          const current = show(conflict, conflict.current);
-          const incoming = show(conflict, conflict.incoming);
+          const { current, incoming } = describe(subject, conflict);
           return (
             <li key={conflict.id} className="grid gap-2">
               <p>
