@@ -18,7 +18,7 @@ export type LanguageModelApi = {
   create(options?: object): Promise<LanguageModelSession>;
 };
 
-export type DeviceErrorCode = "unreadable" | "too_large" | "no_text";
+export type DeviceErrorCode = "unreadable" | "locked" | "too_large" | "no_text";
 
 export class DeviceError extends Error {
   constructor(readonly code: DeviceErrorCode) {
