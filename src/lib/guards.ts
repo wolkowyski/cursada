@@ -87,6 +87,22 @@ export function markCallForFinals(event: ExtractedEvent, blocks: string): Extrac
   return isCall ? { ...event, kind: "otro" } : event;
 }
 
+/**
+ * The pass over the whole text also lists as pending what the dated lines already gave a date ("Parcial 1",
+ * "Entrega del TP"). Those are dropped, matched by title or by number; "3 instancias" is a count, not a number.
+ */
+export function guardPending(pending: Extraction["pending"], events: ExtractedEvent[]): Extraction["pending"] {
+  const dated = events.filter((e) => e.date !== null);
+  return pending.filter(({ kind, description, count }) => {
+    const number = (count ?? 1) > 1 ? undefined : /\d+/.exec(description)?.[0];
+    return !dated.some(
+      (e) =>
+        e.kind === kind &&
+        (fold(e.title) === fold(description) || (number !== undefined && e.sequence === Number(number))),
+    );
+  });
+}
+
 const ROMAN = ["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv"];
 // "Unidad 3", "UNIDAD N° III", "Unidad Temática I" (how the SO plan lists them), "Unidad didáctica 2".
 const UNIT_WORD = "unidad(?:es)?\\s*(?:(?:tem[aá]tica|did[aá]ctica)\\s+)?(?:n\\s*[°º.]?\\s*)?";

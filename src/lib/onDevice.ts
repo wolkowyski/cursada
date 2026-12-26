@@ -2,7 +2,15 @@ import { z } from "zod";
 import { isoOf } from "./dates";
 import { DeviceError, type LanguageModelSession } from "./deviceModel";
 import { chunkPages, cleanPage, dateBlocks, mentionsEvent, splitInHalf } from "./documentText";
-import { guardDates, guardUnits, isOrdinaryClass, kindFromTitle, markCallForFinals, textWritesYear } from "./guards";
+import {
+  guardDates,
+  guardPending,
+  guardUnits,
+  isOrdinaryClass,
+  kindFromTitle,
+  markCallForFinals,
+  textWritesYear,
+} from "./guards";
 import { describeTerm, type ExtractContext } from "./prompt";
 import { ExtractionSchema, type Extraction } from "./schema";
 import { fold } from "./text";
@@ -287,5 +295,6 @@ export async function extractOnDevice(
     }
   }
   if (answers.length === 0) throw new DeviceError("unreadable");
-  return mergeExtractions(answers);
+  const merged = mergeExtractions(answers);
+  return { ...merged, pending: guardPending(merged.pending, merged.events) };
 }

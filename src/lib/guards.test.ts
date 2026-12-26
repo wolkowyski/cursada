@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { guardDates, guardUnits } from "./guards";
+import { guardDates, guardPending, guardUnits } from "./guards";
 import type { Extraction } from "./schema";
 
 function event(date: string | null, overrides: Partial<Extraction["events"][number]> = {}) {
@@ -58,6 +58,32 @@ describe("guardDates", () => {
       expect(guarded[0]).toMatchObject({ date: null, endDate: null });
     });
   });
+});
+
+test("guardPending drops what already has a date, and keeps a count and an undated second chance", () => {
+  const events = [
+    event("2026-05-11"),
+    event("2026-06-03", { kind: "entrega_tp", title: "Entrega del TP", sequence: null }),
+    event("2026-07-13", { kind: "recuperatorio", title: "1er recuperatorio" }),
+    event(null, { title: "2do parcial", sequence: 2 }),
+  ];
+  const item = (
+    kind: "parcial" | "entrega_tp" | "recuperatorio",
+    description: string,
+    count: number | null = null,
+  ) => ({
+    kind,
+    description,
+    count,
+  });
+  const kept = [
+    item("parcial", "3 instancias de evaluación", 3),
+    item("parcial", "Parcial 2"),
+    item("recuperatorio", "Segunda instancia de recuperatorio", 1),
+  ];
+  expect(
+    guardPending([item("parcial", "Parcial 1"), item("entrega_tp", "Entrega del TP", 1), ...kept], events),
+  ).toEqual(kept);
 });
 
 describe("guardUnits", () => {
