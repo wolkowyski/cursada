@@ -11,6 +11,8 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   { files: ["**/*.{jsx,tsx}"], rules: jsxA11y.flatConfigs.recommended.rules },
+  // A sign that a function does too much, not a goal: an even list that reads better whole can be excused.
+  { rules: { complexity: ["error", 15], "max-statements": ["error", 50] } },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "coverage/**", "playwright-report/**"]),
 ]);
 
