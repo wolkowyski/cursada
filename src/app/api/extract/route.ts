@@ -8,7 +8,6 @@ import {
   type ExtractResponse,
 } from "@/lib/extractContract";
 import type { Term } from "@/lib/schema";
-import { DEFAULT_MODEL, ExtractError, extractWithClaude } from "@/server/extract";
 import { fixtureFor } from "@/server/fixtures";
 import type { ExtractContext } from "@/lib/prompt";
 import { rateLimit } from "@/server/rateLimit";
@@ -49,7 +48,10 @@ function readContext(form: FormData): ExtractContext | null {
 }
 
 async function toBlocks(files: File[], text: string): Promise<Anthropic.ContentBlockParam[] | ExtractErrorCode> {
-  if (files.length === 0) return text ? [{ type: "text", text: `Documento pegado:\n\n${text}` }] : "bad_request";
+  if (files.length === 0) {
+    if (Buffer.byteLength(text) > MAX_TOTAL_BYTES) return "too_large";
+    return text ? [{ type: "text", text: `Documento pegado:\n\n${text}` }] : "bad_request";
+  }
 
   const pdfs = files.filter((f) => f.type === PDF_TYPE);
   const images = files.filter((f) => isImageType(f.type));
@@ -97,6 +99,8 @@ export async function POST(request: Request): Promise<Response> {
     return reply({ ok: true, extraction: fixtureFor(files[0]?.name ?? ctx.subjectName), mode: "fixture" });
   }
 
+  // Loaded only here: without a key, as in the public deployment, the SDK would only slow down the first reply.
+  const { DEFAULT_MODEL, ExtractError, extractWithClaude } = await import("@/server/extract");
   const started = Date.now();
   const model = process.env.ANTHROPIC_MODEL || DEFAULT_MODEL;
   // One line per extraction for the Vercel logs: timing, model and tokens, never the document.
