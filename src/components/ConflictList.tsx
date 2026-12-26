@@ -33,7 +33,7 @@ export function ConflictList({
 
   return (
     <section aria-labelledby="conflicts" className="sheet sheet-alert grid gap-3">
-      <h2 id="conflicts" className="text-2xl font-extrabold">
+      <h2 id="conflicts" tabIndex={-1} className="text-2xl font-extrabold">
         Datos que no coinciden
       </h2>
       <p>Dos documentos dicen cosas distintas. Elegí cuál vale; el otro queda descartado.</p>

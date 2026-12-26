@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 import { subjectColor } from "@/lib/subjectColor";
 import { useAppState } from "@/lib/useAppState";
 import { useHydrated } from "@/lib/useHydrated";
 import { ConflictList } from "./ConflictList";
+import { DeleteSubject } from "./DeleteSubject";
 import { EditEventDialog } from "./EditEventDialog";
 import { EventsTable } from "./EventsTable";
 import { PendingList } from "./PendingList";
@@ -18,8 +20,8 @@ export function SubjectView({ subjectId }: { subjectId: string }) {
   const { state, updateEvent, resolveConflict, deleteSubject } = useAppState();
   const hydrated = useHydrated();
   const router = useRouter();
+  const [leaving, startLeaving] = useTransition();
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const subject = state.subjects.find((s) => s.id === subjectId);
 
@@ -32,9 +34,10 @@ export function SubjectView({ subjectId }: { subjectId: string }) {
   }, [editingId]);
 
   if (!subject) {
+    // Also while going home after deleting it: "No encontramos esa materia" would flash by.
     // A full screen tall until the saved data is read, so the footer starts below the fold and does
     // not jump down when the subject appears (Lighthouse measured that shift; see docs/AUDIT.md).
-    if (!hydrated) return <main id="contenido" className="mx-auto min-h-dvh w-full max-w-6xl px-4 py-8" />;
+    if (!hydrated || leaving) return <main id="contenido" className="mx-auto min-h-dvh w-full max-w-6xl px-4 py-8" />;
     return (
       <main id="contenido" className="mx-auto grid min-h-dvh w-full max-w-6xl content-start gap-3 px-4 py-8">
         <h1 className="text-4xl font-extrabold text-ink">No encontramos esa materia</h1>
@@ -51,6 +54,13 @@ export function SubjectView({ subjectId }: { subjectId: string }) {
     setEditingId(eventId);
   }
 
+  /** The pressed button goes away with its conflict: the focus stays there, or goes to the dates when none is left. */
+  function settle(conflictId: string, choice: "current" | "incoming") {
+    if (!subject) return;
+    flushSync(() => resolveConflict(subject.id, conflictId, choice));
+    (document.getElementById("conflicts") ?? document.getElementById("events"))?.focus();
+  }
+
   function closeEditor() {
     setEditingId(null);
   }
@@ -60,39 +70,20 @@ export function SubjectView({ subjectId }: { subjectId: string }) {
       <SubjectHeader subject={subject} color={subjectColor(state.subjects, subject.id)} />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <div className="grid min-w-0 gap-6">
-          <ConflictList subject={subject} onResolve={(id, choice) => resolveConflict(subject.id, id, choice)} />
+          <ConflictList subject={subject} onResolve={settle} />
           <EventsTable events={subject.events} onEdit={openEditor} />
           <UnitsList units={subject.units} color={subjectColor(state.subjects, subject.id)} />
           <PendingList pending={subject.pending} />
         </div>
         <div className="grid min-w-0 gap-6">
           <UploadPanel subjectId={subject.id} />
-          <div className="grid gap-2">
-            {confirmDelete ? (
-              <>
-                <p>Se borran sus fechas, unidades y documentos de este navegador.</p>
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    className="btn bg-margin text-white"
-                    onClick={() => {
-                      deleteSubject(subject.id);
-                      router.push("/");
-                    }}
-                  >
-                    Sí, borrar {subject.name}
-                  </button>
-                  <button type="button" className="btn-quiet" onClick={() => setConfirmDelete(false)}>
-                    Cancelar
-                  </button>
-                </div>
-              </>
-            ) : (
-              <button type="button" className="btn-quiet justify-self-start" onClick={() => setConfirmDelete(true)}>
-                Borrar materia
-              </button>
-            )}
-          </div>
+          <DeleteSubject
+            name={subject.name}
+            onDelete={() => {
+              startLeaving(() => router.push("/"));
+              deleteSubject(subject.id);
+            }}
+          />
         </div>
       </div>
       {editing && (
