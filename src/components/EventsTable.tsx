@@ -19,7 +19,7 @@ export function EventsTable({ events, onEdit }: { events: StoredEvent[]; onEdit:
   return (
     <section aria-labelledby="events" className="sheet grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="events" className="text-2xl font-extrabold">
+        <h2 id="events" tabIndex={-1} className="text-2xl font-extrabold">
           Fechas
         </h2>
         <label className="flex min-h-11 items-center gap-2">
@@ -30,24 +30,25 @@ export function EventsTable({ events, onEdit }: { events: StoredEvent[]; onEdit:
       {visible.length === 0 ? (
         <p>Todavía no hay fechas para esta materia.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left">
+        // relative: without it the hidden "Acciones" heading makes the whole page wider than a phone.
+        <div className="relative overflow-x-auto">
+          <table className="w-full border-collapse text-left max-sm:table-fixed sm:wrap-normal">
             <caption className="sr-only">Fechas de la materia</caption>
             <thead>
               <tr className="border-b-2 border-ink">
-                <th scope="col" className="py-2 pr-3">
+                <th scope="col" className="py-2 pr-3 max-sm:w-24">
                   Fecha
                 </th>
                 <th scope="col" className="py-2 pr-3">
                   Evento
                 </th>
-                <th scope="col" className="py-2 pr-3">
+                <th scope="col" className="py-2 pr-3 max-sm:hidden">
                   Tipo
                 </th>
-                <th scope="col" className="py-2 pr-3">
+                <th scope="col" className="py-2 pr-3 max-sm:hidden">
                   Unidades
                 </th>
-                <th scope="col" className="py-2">
+                <th scope="col" className="py-2 max-sm:w-12">
                   <span className="sr-only">Acciones</span>
                 </th>
               </tr>
@@ -59,9 +60,16 @@ export function EventsTable({ events, onEdit }: { events: StoredEvent[]; onEdit:
                     <EventDate event={event} />
                     {event.editedByHand && <span className="flag block w-fit">corregido a mano</span>}
                   </td>
-                  <td className="py-2 pr-3">{event.title}</td>
-                  <td className="py-2 pr-3">{KIND_LABEL[event.kind]}</td>
-                  <td className="py-2 pr-3">{event.units?.join(", ") ?? "—"}</td>
+                  <td className="py-2 pr-3">
+                    {event.title}
+                    {/* On a phone these two go under the title, so "Editar" stays in sight. */}
+                    <span className="block text-sm text-graphite sm:hidden">
+                      {KIND_LABEL[event.kind]}
+                      {event.units ? `, unidades ${event.units.join(", ")}` : ""}
+                    </span>
+                  </td>
+                  <td className="py-2 pr-3 max-sm:hidden">{KIND_LABEL[event.kind]}</td>
+                  <td className="py-2 pr-3 max-sm:hidden">{event.units?.join(", ") ?? "—"}</td>
                   <td className="py-2">
                     <button
                       type="button"

@@ -21,8 +21,6 @@ export function HomeView() {
   const [demoDate, setDemoDate] = useState(DEFAULT_DEMO_DATE);
   const realToday = useToday();
   const hasExamples = state.subjects.some((s) => s.isExample);
-  // Before hydration there is no saved data and no real date yet; the demo date stands in harmlessly.
-  const today = hasExamples ? demoDate : (realToday ?? demoDate);
 
   return (
     <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-8">
@@ -45,7 +43,8 @@ export function HomeView() {
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
           <main id="contenido" className="grid gap-6">
             {hasExamples && <DemoDateControl value={demoDate} onChange={setDemoDate} />}
-            <ThisWeek subjects={state.subjects} today={today} />
+            {/* The real date is only known in the browser, and so is everything drawn here. */}
+            <ThisWeek subjects={state.subjects} today={realToday ?? demoDate} demoDate={demoDate} />
             <Agenda subjects={state.subjects} />
           </main>
           <aside aria-label="Tus materias" className="grid gap-6">

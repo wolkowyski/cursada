@@ -114,3 +114,15 @@ simulated throttling, three runs each for the pages with saved data:
 The subject page does better in production than locally (LCP 2.0 s against 2.5 to 2.9 s): Vercel serves
 the JavaScript compressed from a CDN, so the simulated slow phone downloads less. The whole end-to-end
 suite, axe included, also passes against the production URL (`E2E_BASE_URL`, see `docs/DEPLOY.md`).
+
+## What the audit did not see
+
+On December 26, 2026, thirty-four hard cases were run by hand and with scripts in a real Chrome. Lighthouse
+and axe had given full marks to a page with two visible problems on a phone: the subject's table was cut, with
+"Editar" out of sight, and a hidden heading made the page itself up to 49 px wider than a 390 px screen. Neither tool
+looks at what does not fit. An end-to-end test now compares the width of the page with the width of the screen.
+
+The same pass measured the speed again, old and new in turns: the download is the same (261 KB for the home page), a
+400-page PDF takes 0.8 s before the model starts, and 40 subjects with 2,800 events open in 1.3 s on a processor four
+times slower. Two ideas were tried and dropped because they gained nothing: reading the PDF's pages at the same time
+and drawing only the visible weeks.

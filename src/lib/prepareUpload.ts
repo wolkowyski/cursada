@@ -36,6 +36,22 @@ function describeFiles(files: File[]): string {
   return `${first.name} y ${rest.length} ${rest.length === 1 ? "foto más" : "fotos más"}`;
 }
 
+/**
+ * What can be told before touching a file, without waiting: nothing to read, a wrong type, too many,
+ * or a PDF or text over the limit. Photos are weighed after shrinking them.
+ */
+export function checkUpload(files: File[], text: string, maxBytes: number = MAX_TOTAL_BYTES): PrepareError | null {
+  if (files.length === 0) {
+    if (text.trim() === "") return "empty";
+    return new Blob([text]).size > maxBytes ? "too_large" : null;
+  }
+  const pdfs = files.filter((f) => f.type === PDF_TYPE);
+  const images = files.filter((f) => isImageType(f.type));
+  if (pdfs.length + images.length !== files.length) return "unsupported_type";
+  if (pdfs.length > 1 || (pdfs.length > 0 && images.length > 0) || images.length > MAX_IMAGES) return "too_many";
+  return pdfs.some((f) => f.size > maxBytes) ? "too_large" : null;
+}
+
 export async function prepareUpload(
   files: File[],
   text: string,
@@ -43,14 +59,8 @@ export async function prepareUpload(
   shrink: (file: File) => Promise<Blob>,
   maxBytes: number = MAX_TOTAL_BYTES,
 ): Promise<PreparedUpload> {
-  const pasted = text.trim();
-  if (files.length === 0 && pasted === "") return { ok: false, error: "empty" };
-
-  const pdfs = files.filter((f) => f.type === PDF_TYPE);
-  const images = files.filter((f) => isImageType(f.type));
-  if (pdfs.length + images.length !== files.length) return { ok: false, error: "unsupported_type" };
-  if (pdfs.length > 1 || (pdfs.length > 0 && images.length > 0) || images.length > MAX_IMAGES)
-    return { ok: false, error: "too_many" };
+  const error = checkUpload(files, text, maxBytes);
+  if (error) return { ok: false, error };
 
   const form = new FormData();
   let total = 0;
@@ -61,12 +71,13 @@ export async function prepareUpload(
   }
   if (total > maxBytes) return { ok: false, error: "too_large" };
 
-  if (files.length === 0) form.append("text", pasted);
+  if (files.length === 0) form.append("text", text.trim());
   form.append("subjectName", ctx.subjectName);
   form.append("termYear", String(ctx.term.year));
   form.append("termNumber", String(ctx.term.number));
   form.append("today", ctx.today);
 
-  const kind = pdfs.length > 0 ? "pdf" : images.length > 0 ? "image" : "text";
+  const [first] = files;
+  const kind = !first ? "text" : first.type === PDF_TYPE ? "pdf" : "image";
   return { ok: true, form, source: { fileName: describeFiles(files), kind } };
 }

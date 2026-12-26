@@ -50,13 +50,14 @@ test("every example is valid stored state", () => {
   expect(AppStateSchema.safeParse({ version: 1, subjects: EXAMPLES }).success).toBe(true);
 });
 
+const leaked = (text: string, hashes: Set<string>) => words(text).filter((w) => hashes.has(hash(w)));
+
 test("no example contains a teacher's name", () => {
-  const leaked = words(JSON.stringify(EXAMPLES)).filter((w) => STAFF_NAME_HASHES.has(hash(w)));
-  expect(leaked).toEqual([]);
+  expect(leaked(JSON.stringify(EXAMPLES), STAFF_NAME_HASHES)).toEqual([]);
 });
 
-test("the name check would catch a name", () => {
-  expect(STAFF_NAME_HASHES.has(hash(words("Ing. ROA")[1]!))).toBe(true);
+test("the name check would catch a name, whatever its case and accents", () => {
+  expect(leaked("Ing. ÑANDÚ, titular", new Set([hash("nandu")]))).toEqual(["nandu"]);
 });
 
 test("outsideTerm flags match the dates", () => {

@@ -26,7 +26,7 @@ npx tsx scripts/eval.ts --backup cursada-respaldo.json --label gemini-nano
 Tiempos de lectura: Análisis Numérico 30 s, Bases de Datos 70 s, Sistemas Operativos 3 min 47 s (una parte llegó
 al límite de 90 s y se reintentó).
 
-Lo que se aprendió probando el modelo, y qué cambió en `src/lib/onDevice.ts` por eso:
+Lo que se aprendió probando el modelo, y qué cambió en el lector por eso:
 
 | Problema observado con los PDF reales                                                                   | Qué se hizo                                                                                                                      |
 | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,6 +67,10 @@ Lo que todavía falla: en Bases de Datos se pierde la defensa del trabajo final 
 recuperatorio). En Sistemas Operativos el resultado cambia de una lectura a otra: se pierden entregas del TPI y
 del laboratorio, a veces un parcial, y aparecen eventos de más (por ejemplo, una reunión de cátedra tomada como
 recuperatorio). Por eso la app pide revisar las fechas contra el documento.
+
+Lectura de fechas ampliada (2026-12-26): el código ahora también lee "1° de mayo", "3 de setiembre", "11-05-2026" y
+"11-may", y ya no toma "Parcial 1 - 11/05" por un rango. Con los tres PDF reales, los pedidos que recibe el modelo son
+idénticos a los de antes, texto por texto, así que esta tabla sigue valiendo y no se volvió a correr.
 
 <!-- eval:gemini-nano -->
 

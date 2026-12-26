@@ -14,7 +14,7 @@ question I actually ask on a Sunday night: what is coming this week, and which u
 - **Pure logic in `src/lib`.** Dates, merging, conflicts, the weekly view and the storage rules are
   plain functions with tests. Most bugs were found there, in milliseconds, instead of in the browser.
 - **Measuring with real documents.** The small model looked fine on short samples. On the real 23-page
-  planning it labelled every schedule row a class and found no exam. Each guard in `onDevice.ts` (find
+  planning it labelled every schedule row a class and found no exam. Each guard (find
   dates with code, filter by keywords, drop dates and units the text never wrote) came from a failure
   the eval showed, and the eval shows the result: 0 invented dates on all three documents.
 - **Reading date ranges in code.** An exam week written "08 al 12/09" used to vanish: the guard that

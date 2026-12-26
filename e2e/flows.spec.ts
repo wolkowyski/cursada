@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 import {
   extraction,
@@ -25,18 +25,22 @@ test("con la fecha demo, esta semana muestra el 1er parcial de Bases de Datos y 
   for (const n of [1, 2, 3]) await expect(units).toContainText(`Unidad ${n}`);
 });
 
-async function createSubject(page: import("@playwright/test").Page) {
-  await page.goto("/");
-  await page.getByLabel("Nombre de la materia").fill("Física I");
+async function addSubject(page: Page, name: string) {
+  await page.getByLabel("Nombre de la materia").fill(name);
   await page.getByLabel("Año").fill("2026");
   await page.getByRole("button", { name: "Agregar materia" }).click();
+}
+
+async function createSubject(page: Page) {
+  await page.goto("/");
+  await addSubject(page, "Física I");
   await subjects(page)
     .getByRole("link", { name: /Física I/ })
     .click();
   await expect(page.getByRole("heading", { name: "Física I", level: 1 })).toBeVisible();
 }
 
-async function upload(page: import("@playwright/test").Page, name: string) {
+async function upload(page: Page, name: string) {
   await page.getByLabel("Archivo: un PDF o hasta 5 fotos").setInputFiles(pdf(name));
   await page.getByRole("button", { name: "Leer documento" }).click();
 }
@@ -93,6 +97,32 @@ test("un límite de pedidos muestra su mensaje", async ({ page }) => {
   const alert = page.getByRole("alert").filter({ hasText: "Hubo demasiados pedidos seguidos." });
   await expect(alert).toContainText("5 min");
 });
+
+test("dos pestañas abiertas no se pisan los datos", async ({ page, context }) => {
+  const other = await context.newPage();
+  for (const tab of [page, other]) await tab.goto("/");
+  await addSubject(page, "Física I");
+  await addSubject(other, "Química");
+  for (const tab of [page, other])
+    for (const name of ["Física I", "Química"])
+      await expect(subjects(tab).getByRole("link", { name: new RegExp(name) })).toBeVisible();
+});
+
+for (const [name, file, message] of [
+  ["con clave", "planificacion-con-clave.pdf", "Este PDF está protegido con clave."],
+  ["roto", null, "No se pudo leer este documento."],
+] as const) {
+  test(`con la IA de Chrome, un PDF ${name} dice qué pasó`, async ({ page }) => {
+    await fakeChromeAi(page, extraction());
+    await createSubject(page);
+    await expect(page.getByText(/Se lee en tu navegador con la IA de Chrome/)).toBeVisible();
+    await page
+      .getByLabel("Archivo: un PDF o hasta 5 fotos")
+      .setInputFiles(file ? path.join(__dirname, "fixtures", file) : pdf("roto.pdf"));
+    await page.getByRole("button", { name: "Leer documento" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
+  });
+}
 
 test("con la IA de Chrome, el PDF se lee en el navegador y no pasa por el servidor", async ({ page }) => {
   await fakeChromeAi(page, extraction({ events: [{ ...parcial("2026-05-11"), originalText: "11/05/2026" }] }));

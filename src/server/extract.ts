@@ -62,7 +62,6 @@ function toExtractError(error: unknown): ExtractError {
   if (error instanceof ExtractError) return error;
   if (error instanceof Anthropic.RateLimitError) return new ExtractError("rate_limited");
   if (error instanceof Anthropic.APIConnectionTimeoutError) return new ExtractError("timeout");
-  if (error instanceof Anthropic.APIError) return new ExtractError("upstream_unavailable");
   return new ExtractError("upstream_unavailable");
 }
 

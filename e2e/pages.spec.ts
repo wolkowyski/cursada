@@ -62,6 +62,23 @@ test("confirmar el borrado de una materia pasa axe", async ({ page }) => {
   await expectAccessible(page);
 });
 
+test("las fechas de una materia entran en la pantalla, con el botón de editar", async ({ page }) => {
+  await loadExamples(page);
+  await page.goto("/materias/ex-so");
+  await expect(page.getByRole("button", { name: "Editar 1er parcial globalizador" })).toBeVisible();
+  const {
+    page: pageWidth,
+    screen,
+    edit,
+  } = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth,
+    screen: document.documentElement.clientWidth,
+    edit: Math.max(...[...document.querySelectorAll("td button")].map((b) => b.getBoundingClientRect().right)),
+  }));
+  expect(pageWidth).toBe(screen);
+  expect(edit).toBeLessThan(screen);
+});
+
 // Lighthouse CI opens pages with no saved data; this checks the pages people actually come back to.
 for (const [name, path, heading] of [
   ["la principal", "/", "Tu cuatrimestre, semana por semana"],

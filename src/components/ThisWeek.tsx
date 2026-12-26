@@ -5,6 +5,8 @@ import type { Subject } from "@/lib/schema";
 import { subjectColor, type Highlighter } from "@/lib/subjectColor";
 import { EventDate } from "./EventDate";
 
+const NAMES = new Intl.ListFormat("es", { type: "conjunction" });
+
 function when(daysLeft: number): string {
   if (daysLeft === 0) return "hoy";
   if (daysLeft === 1) return "mañana";
@@ -75,18 +77,20 @@ function ExamNote({ period }: { period: ExamPeriod }) {
         Esos días suele no haber clases. Si estás preparando un final, anotate unos días antes y aprovechá para
         repasarlo.
       </p>
-      <p className="text-graphite">Figura en {period.subjectNames.join(" y ")}.</p>
+      <p className="text-graphite">Figura en {NAMES.format(period.subjectNames)}.</p>
     </div>
   );
 }
 
-export function ThisWeek({ subjects, today }: { subjects: Subject[]; today: string }) {
-  const { focus, next7Days } = thisWeek(subjects, today);
-  const exams = examPeriods(subjects, today);
+/** `demoDate` is the day the example subjects are seen from; the student's own always use today. */
+export function ThisWeek({ subjects, today, demoDate }: { subjects: Subject[]; today: string; demoDate?: string }) {
+  const todayOf = (subject: Subject) => (subject.isExample && demoDate) || today;
+  const { focus, next7Days } = thisWeek(subjects, todayOf);
+  const exams = examPeriods(subjects, todayOf);
 
   return (
     <section aria-labelledby="this-week" className="sheet grid gap-6">
-      <h2 id="this-week" className="text-3xl font-extrabold sm:text-4xl">
+      <h2 id="this-week" tabIndex={-1} className="text-3xl font-extrabold sm:text-4xl">
         Esta semana estudiá esto
       </h2>
       {exams.map((period) => (

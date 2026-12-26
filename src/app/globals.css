@@ -10,7 +10,6 @@
   --color-paper: #fffdf7;
   --color-sheet: #ffffff;
   --color-ink: #141414;
-  --color-ink-dark: #000000;
   --color-text: #141414;
   --color-graphite: #4a4a4a;
   --color-margin: #c21d17;
@@ -28,6 +27,8 @@
     background-color: var(--color-paper);
     font-family: var(--font-body);
     line-height: 1.55;
+    /* Names and topics come from the documents, and one long word must not widen the page. */
+    overflow-wrap: anywhere;
   }
 
   h1,
@@ -157,7 +158,8 @@
     translate: 2px 2px;
     box-shadow: 1px 1px 0 var(--color-ink);
   }
-  .btn:disabled {
+  /* aria-disabled and not disabled: a disabled button drops the keyboard focus. */
+  .btn[aria-disabled="true"] {
     opacity: 0.6;
     translate: none;
     box-shadow: 3px 3px 0 var(--color-ink);

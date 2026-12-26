@@ -35,7 +35,7 @@ export default function AboutPage() {
         </p>
         <p>
           Si dos documentos dicen cosas distintas sobre la misma fecha, Cursada no elige por vos: te muestra las dos y
-          decidís. Todo lo que el modelo extrae se puede corregir a mano.
+          decidís. Cada fecha que el modelo extrae se puede corregir a mano.
         </p>
       </section>
 

@@ -1,4 +1,4 @@
-import { formatShort } from "@/lib/dates";
+import { formatShort, todayIso } from "@/lib/dates";
 import { termLabel } from "@/lib/labels";
 import type { Subject } from "@/lib/schema";
 import type { Highlighter } from "@/lib/subjectColor";
@@ -22,7 +22,7 @@ export function SubjectHeader({ subject, color }: { subject: Subject; color: Hig
           {subject.documents.map((doc) => (
             <li key={doc.id}>
               <span className="font-bold">{doc.fileName}</span>: {doc.summary}{" "}
-              <span className="text-graphite">(sumado el {formatShort(doc.addedAt.slice(0, 10))})</span>
+              <span className="text-graphite">(sumado el {formatShort(todayIso(new Date(doc.addedAt)))})</span>
             </li>
           ))}
         </ul>

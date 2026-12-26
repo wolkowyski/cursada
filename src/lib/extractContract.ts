@@ -17,6 +17,13 @@ export const EXTRACT_ERROR_CODES = [
 ] as const;
 export type ExtractErrorCode = (typeof EXTRACT_ERROR_CODES)[number];
 
+/** The error behind a reply without our JSON: the platform in front of the server gave up on its own. */
+export function errorForStatus(status: number): ExtractErrorCode {
+  if (status === 413) return "too_large";
+  if (status === 504) return "timeout";
+  return "upstream_unavailable";
+}
+
 export type ExtractResponse =
   | { ok: true; extraction: Extraction; mode: "live" | "fixture" }
   | { ok: false; error: ExtractErrorCode; retryAfterSeconds?: number };

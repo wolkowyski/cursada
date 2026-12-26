@@ -100,6 +100,8 @@ const ConflictSchema = z.object({
   field: z.enum(["date", "title", "units"]),
   current: z.string(),
   incoming: z.string(),
+  /** The last day of an incoming range. Conflicts saved before it existed have none. */
+  incomingEnd: z._default(z.nullable(isoDate()), null),
   incomingOrigin: OriginSchema,
 });
 export type Conflict = z.infer<typeof ConflictSchema>;

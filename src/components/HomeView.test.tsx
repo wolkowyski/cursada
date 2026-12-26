@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentType, ReactElement, ReactNode } from "react";
 import { renderToString as reactRenderToString } from "react-dom/server";
 import { expect, test } from "vitest";
+import { addDays, todayIso } from "@/lib/dates";
 import { makeEvent, makeSubject, storeWith } from "@/test/factories";
 import { HomeView } from "./HomeView";
 
@@ -32,6 +33,14 @@ test("the server page leaves out what depends on saved data, so nothing jumps wh
   expect(html).not.toContain("No hay evaluaciones en las próximas tres semanas");
   expect(html).not.toContain("Todavía no hay fechas");
   expect(html).not.toContain("Todavía no cargaste materias");
+});
+
+test("the demo date does not move the student's own subjects", () => {
+  const own = makeSubject("f", "Física", { events: [makeEvent("p", { date: addDays(todayIso(), 3) })] });
+  const { wrapper } = storeWith([example, own]);
+  render(<HomeView />, { wrapper });
+  expect(screen.getByRole("article", { name: /Bases de Datos/ })).toHaveTextContent("en 7 días");
+  expect(screen.getByRole("article", { name: /Física/ })).toHaveTextContent("en 3 días");
 });
 
 test("with only the student's own subjects there is no demo date", () => {

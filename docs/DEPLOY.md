@@ -35,11 +35,11 @@ the server; nothing with the key reaches the client bundle.
 3. "Cómo funciona" shows whether this browser has the built-in AI.
 4. In desktop Chrome with the built-in AI: upload a planning PDF. The status reads "Lo leyó la IA de
    Chrome", and the browser's network panel shows no request to `/api/extract`.
-5. In another browser: upload the same PDF. The status says it is an example answer (fixture mode), or
+5. In another browser: upload the same PDF. The status and the document's line say it is an example answer (fixture mode), or
    "Listo" if a key is set.
 6. Run the end-to-end suite against production; it skips the local server when a URL is given:
    `E2E_BASE_URL=https://cursada-wolkowyski.vercel.app npx playwright test` (in PowerShell, set
-   `$env:E2E_BASE_URL` first). All 24 tests, axe and the layout-shift checks included, should pass.
+   `$env:E2E_BASE_URL` first). Every test, axe and the layout-shift checks included, should pass.
 7. Run Lighthouse (mobile) on the production URL and compare with `docs/AUDIT.md`.
 
 ## Sign-off: first production deploy

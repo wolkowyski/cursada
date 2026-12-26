@@ -1,20 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { formatRange, todayIso } from "@/lib/dates";
 import { ERROR_COPY, type UploadErrorCode } from "@/lib/errorCopy";
-import { DEVICE_MAX_BYTES, MAX_TOTAL_BYTES, type ExtractResponse } from "@/lib/extractContract";
-import {
-  createDeviceSession,
-  DeviceError,
-  getLanguageModel,
-  type DeviceErrorCode,
-  type LanguageModelSession,
-} from "@/lib/deviceModel";
-import type { DeviceInput } from "@/lib/onDevice";
-import { pdfPages } from "@/lib/pdfText";
-import { prepareUpload, shrinkImage, type PreparedUpload } from "@/lib/prepareUpload";
-import type { ExtractContext } from "@/lib/prompt";
+import { readDocument, UploadError, type Engine } from "@/lib/readDocument";
 import type { Extraction } from "@/lib/schema";
 import { summarize } from "@/lib/storage";
 import { useAppState } from "@/lib/useAppState";
@@ -27,25 +16,13 @@ type Phase =
   | { name: "done"; extraction: Extraction; engine: Engine }
   | { name: "error"; code: UploadErrorCode; retryAfterSeconds?: number };
 
-/** Who read the document: Chrome's model on this computer, the model behind the server, or a stored example. */
-type Engine = "device" | "live" | "fixture";
-
 const DONE_NOTE: Record<Engine, string> = {
   device: " Lo leyó la IA de Chrome en tu computadora: revisá las fechas contra el documento.",
   live: "",
   fixture: " Es una respuesta de ejemplo: el servidor no tiene configurada la clave del modelo.",
 };
 
-const DEVICE_ERROR: Record<DeviceErrorCode, UploadErrorCode> = {
-  unreadable: "unreadable",
-  too_large: "device_too_long",
-  no_text: "no_text",
-};
-
 const ACTION_LABEL = { retry: "Probar de nuevo", paste: "Pegar el texto", pick: "Elegir otro archivo" } as const;
-
-/** Shown while the model reads; the second stage appears if the answer takes more than a moment. */
-const READING_DELAY_MS = 1500;
 
 export function UploadPanel({ subjectId }: { subjectId: string }) {
   const { state, addExtraction } = useAppState();
@@ -55,103 +32,37 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const fileHintId = useId();
   const availability = useDeviceAvailability();
   const onDevice = availability !== null && availability !== "unavailable";
 
-  useEffect(() => () => clearTimeout(timer.current), []);
-
   if (!subject) return null;
 
-  async function read() {
-    if (!subject) return;
-    const api = getLanguageModel();
-    // Created before any await: Chrome only starts the first model download during a user gesture.
-    const sessionPromise =
-      api && availability && availability !== "unavailable"
-        ? createDeviceSession(api, (loaded) =>
-            setPhase({ name: "working", stage: `Descargando la IA de Chrome: ${Math.round(loaded * 100)} %` }),
-          )
-        : null;
-    sessionPromise?.catch(() => {});
-
-    const ctx: ExtractContext = { subjectName: subject.name, term: subject.term, today: todayIso() };
-    const prepared = await prepareUpload(
-      files,
-      text,
-      ctx,
-      shrinkImage,
-      sessionPromise ? DEVICE_MAX_BYTES : MAX_TOTAL_BYTES,
-    );
-    if (!prepared.ok) {
-      void sessionPromise?.then(
-        (session) => session.destroy(),
-        () => {},
-      );
-      setPhase({ name: "error", code: prepared.error });
-      return;
-    }
-    if (sessionPromise) return readOnDevice(sessionPromise, prepared, ctx);
-
-    setPhase({ name: "working", stage: "Subiendo el documento…" });
-    timer.current = setTimeout(() => setPhase({ name: "working", stage: "Leyendo el documento…" }), READING_DELAY_MS);
-    let body: ExtractResponse;
-    try {
-      const response = await fetch("/api/extract", { method: "POST", body: prepared.form });
-      body = (await response.json()) as ExtractResponse;
-    } catch {
-      clearTimeout(timer.current);
-      setPhase({ name: "error", code: "offline" });
-      return;
-    }
-    clearTimeout(timer.current);
-
-    if (!body.ok) {
-      setPhase({ name: "error", code: body.error, retryAfterSeconds: body.retryAfterSeconds });
-      return;
-    }
-    setPhase({ name: "working", stage: "Ordenando fechas…" });
-    addExtraction(subject.id, body.extraction, prepared.source);
-    setPhase({ name: "done", extraction: body.extraction, engine: body.mode });
+  function clearFiles() {
+    setFiles([]);
+    if (fileRef.current) fileRef.current.value = "";
   }
 
-  async function readOnDevice(
-    sessionPromise: Promise<LanguageModelSession>,
-    prepared: Extract<PreparedUpload, { ok: true }>,
-    ctx: ExtractContext,
-  ) {
-    if (!subject) return;
-    setPhase({ name: "working", stage: "Preparando la IA de Chrome…" });
-    let session: LanguageModelSession;
+  async function read() {
+    if (!subject || phase.name === "working") return;
+    setPhase({ name: "working", stage: onDevice ? "Preparando la IA de Chrome…" : "Subiendo el documento…" });
+    const ctx = { subjectName: subject.name, term: subject.term, today: todayIso() };
     try {
-      session = await sessionPromise;
-    } catch {
-      setPhase({ name: "error", code: "device_failed" });
-      return;
-    }
-    try {
-      const chosen = prepared.form.getAll("files").filter((f): f is File => f instanceof File);
-      const first = chosen[0];
-      const input: DeviceInput =
-        prepared.source.kind === "image"
-          ? { kind: "images", images: chosen }
-          : { kind: "text", pages: first ? await pdfPages(first) : [String(prepared.form.get("text") ?? "")] };
-      setPhase({ name: "working", stage: "Leyendo en tu navegador…" });
-      // Loaded on demand, like pdf.js: the reader and its schemas are only needed once there is a file.
-      const { extractOnDevice } = await import("@/lib/onDevice");
-      const extraction = await extractOnDevice(session, input, ctx, ({ part, parts }) =>
-        setPhase({
-          name: "working",
-          stage: parts > 1 ? `Leyendo en tu navegador: parte ${part} de ${parts}…` : "Leyendo en tu navegador…",
-        }),
+      const { extraction, engine, source } = await readDocument({ files, text, ctx, availability }, (stage) =>
+        // The model's download goes on after an error, and its progress must not cover the message.
+        setPhase((current) => (current.name === "working" ? { name: "working", stage } : current)),
       );
-      addExtraction(subject.id, extraction, prepared.source);
-      setPhase({ name: "done", extraction, engine: "device" });
+      addExtraction(subject.id, extraction, { ...source, isSample: engine === "fixture" });
+      // What was read leaves the form, so the next click reads the next document and not this one again.
+      // Something else chosen in the meantime stays.
+      if (source.kind === "text") setText((current) => (current === text ? "" : current));
+      else if (Array.from(fileRef.current?.files ?? []).every((file, i) => file === files[i])) clearFiles();
+      setPhase({ name: "done", extraction, engine });
     } catch (error) {
-      setPhase({ name: "error", code: error instanceof DeviceError ? DEVICE_ERROR[error.code] : "device_failed" });
-    } finally {
-      session.destroy();
+      if (!(error instanceof UploadError)) console.error(error);
+      const { code, retryAfterSeconds } = error instanceof UploadError ? error : new UploadError("unreadable");
+      setPhase({ name: "error", code, retryAfterSeconds });
     }
   }
 
@@ -160,10 +71,21 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
     void read();
   }
 
+  /** The form reads a file or a text: writing one lets go of a file, which would be read instead. */
+  function onType(value: string) {
+    setText(value);
+    if (files.length > 0) clearFiles();
+  }
+
   function onAction(action: keyof typeof ACTION_LABEL) {
-    if (action === "retry") void read();
-    else if (action === "paste") textRef.current?.focus();
-    else fileRef.current?.click();
+    if (action === "retry") {
+      // The button that was pressed goes away with the error; the focus stays in the form.
+      submitRef.current?.focus();
+      void read();
+    } else if (action === "paste") {
+      clearFiles();
+      textRef.current?.focus();
+    } else fileRef.current?.click();
   }
 
   const working = phase.name === "working";
@@ -198,9 +120,9 @@ export function UploadPanel({ subjectId }: { subjectId: string }) {
         </div>
         <label className="field">
           O pegá el texto del documento
-          <textarea ref={textRef} value={text} onChange={(e) => setText(e.target.value)} rows={4} />
+          <textarea ref={textRef} value={text} onChange={(e) => onType(e.target.value)} rows={4} />
         </label>
-        <button type="submit" className="btn justify-self-start" disabled={working}>
+        <button ref={submitRef} type="submit" className="btn justify-self-start" aria-disabled={working}>
           Leer documento
         </button>
         <AiNotice availability={availability} />

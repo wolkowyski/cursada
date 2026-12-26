@@ -16,6 +16,7 @@ const subject = makeSubject("bd", "Bases de Datos", {
       field: "date",
       current: "2026-05-11",
       incoming: "2026-05-18",
+      incomingEnd: null,
       incomingOrigin: { documentId: "d2", page: 2 },
     },
   ],

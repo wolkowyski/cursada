@@ -2,7 +2,7 @@ import type { ExtractErrorCode } from "./extractContract";
 import type { PrepareError } from "./prepareUpload";
 
 /** Errors of the in-browser reading with Chrome's built-in model. */
-export type DeviceUploadError = "no_text" | "device_too_long" | "device_failed";
+export type DeviceUploadError = "no_text" | "locked" | "device_too_long" | "device_failed";
 export type UploadErrorCode = ExtractErrorCode | PrepareError | DeviceUploadError | "offline";
 /** What the button next to the message does. */
 export type ErrorAction = "retry" | "paste" | "pick";
@@ -40,12 +40,12 @@ export const ERROR_COPY: Record<UploadErrorCode, { message: string; hint: string
   },
   unreadable: {
     message: "No se pudo leer este documento.",
-    hint: "Pegá el texto, o cargá los eventos a mano en la materia.",
+    hint: "Pegá el texto, o subí fotos de las páginas importantes.",
     action: "paste",
   },
   refused: {
     message: "El modelo no procesó este documento.",
-    hint: "Pegá el texto, o cargá los eventos a mano en la materia.",
+    hint: "Pegá el texto, o subí fotos de las páginas importantes.",
     action: "paste",
   },
   upstream_unavailable: {
@@ -62,6 +62,11 @@ export const ERROR_COPY: Record<UploadErrorCode, { message: string; hint: string
     message: "Este PDF no tiene texto: parece una imagen escaneada.",
     hint: "Sacale fotos a las páginas importantes y subilas, o pegá el texto.",
     action: "pick",
+  },
+  locked: {
+    message: "Este PDF está protegido con clave.",
+    hint: "Guardá una copia sin clave y subila, o pegá el texto.",
+    action: "paste",
   },
   device_too_long: {
     message: "Una parte del documento es demasiado larga para la IA de Chrome.",

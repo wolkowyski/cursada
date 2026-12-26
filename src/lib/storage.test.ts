@@ -46,6 +46,13 @@ describe("loadState and saveState", () => {
     expect(storage.getItem("cursada:corrupt:1234")).toBe("{not json");
   });
 
+  test("reloading with the same corrupt data keeps a single copy", () => {
+    const storage = new MemoryStorage();
+    storage.setItem(STORAGE_KEY, "{not json");
+    for (const time of [1, 2, 3]) loadState(storage, () => time);
+    expect(storage.length).toBe(2);
+  });
+
   test("data that fails the schema counts as corrupt too", () => {
     const storage = new MemoryStorage();
     storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, subjects: [{ id: 1 }] }));
@@ -114,6 +121,34 @@ describe("createAppStore", () => {
     unsubscribe();
     expect(calls).toBe(2);
     expect(store.getSnapshot().state.subjects).toEqual([]);
+  });
+
+  test("two tabs add to the same saved data instead of overwriting each other", () => {
+    const storage = new MemoryStorage();
+    const [here, there] = [createAppStore(storage, () => "a"), createAppStore(storage, () => "b")];
+    here.createSubject("Física", { year: 2026, number: 1 });
+    there.createSubject("Química", { year: 2026, number: 1 });
+    expect(loadState(storage).state.subjects.map((s) => s.name)).toEqual(["Física", "Química"]);
+    here.syncFromStorage();
+    expect(here.getSnapshot().state.subjects).toHaveLength(2);
+  });
+
+  test("what a tab could not save is not replaced by another tab's data", () => {
+    const storage = new MemoryStorage();
+    const [here, there] = [createAppStore(storage, () => "a"), createAppStore(storage, () => "b")];
+    storage.failWrites = true;
+    here.createSubject("Física", { year: 2026, number: 1 });
+    storage.failWrites = false;
+    there.createSubject("Química", { year: 2026, number: 1 });
+    here.syncFromStorage();
+    expect(here.getSnapshot().state.subjects.map((s) => s.name)).toEqual(["Física"]);
+  });
+
+  test("a sample answer stays labelled in the document it was given for", () => {
+    const store = makeStore(new MemoryStorage());
+    const id = store.createSubject("Física", { year: 2026, number: 1 });
+    store.addExtraction(id, extraction, { fileName: "plan.pdf", kind: "pdf", isSample: true });
+    expect(store.getSnapshot().state.subjects[0]?.documents[0]?.summary).toContain("respuesta de ejemplo");
   });
 
   test("loading examples replaces only previous examples", () => {

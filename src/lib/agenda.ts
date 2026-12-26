@@ -19,6 +19,9 @@ export type StudyFocus = {
 /** A call for finals, once even when several subjects name it. */
 export type ExamPeriod = { start: string; end: string | null; underway: boolean; subjectNames: string[] };
 
+/** The day a subject is seen from: the examples can be seen from another day than today. */
+export type TodayOf = (subject: Subject) => string;
+
 /** How far ahead the study focus looks for the next evaluation. */
 export const FOCUS_WINDOW_DAYS = 21;
 
@@ -59,44 +62,45 @@ function inWindow(event: StoredEvent, today: string, days: number): boolean {
  * Calls for finals in the next three weeks, so there is time to sign up. Read from the title, not
  * the kind: the kind may be wrong, or the student may have set it to "final" to study for one.
  */
-export function examPeriods(subjects: Subject[], today: string): ExamPeriod[] {
+export function examPeriods(subjects: Subject[], todayOf: TodayOf): ExamPeriod[] {
   const periods = new Map<string, ExamPeriod>();
-  for (const item of items(subjects)) {
-    const { event } = item;
-    if (!isExamPeriod(event.title) || !inWindow(event, today, FOCUS_WINDOW_DAYS)) continue;
-    const start = event.date as string;
-    const key = `${start}/${event.endDate ?? ""}`;
-    const period = periods.get(key) ?? { start, end: event.endDate, underway: start < today, subjectNames: [] };
-    if (!period.subjectNames.includes(item.subjectName)) period.subjectNames.push(item.subjectName);
-    periods.set(key, period);
+  for (const subject of subjects) {
+    const today = todayOf(subject);
+    for (const event of subject.events) {
+      if (!isExamPeriod(event.title) || !inWindow(event, today, FOCUS_WINDOW_DAYS)) continue;
+      const start = event.date as string;
+      const key = `${start}/${event.endDate ?? ""}`;
+      const period = periods.get(key) ?? { start, end: event.endDate, underway: start < today, subjectNames: [] };
+      if (!period.subjectNames.includes(subject.name)) period.subjectNames.push(subject.name);
+      periods.set(key, period);
+    }
   }
   return [...periods.values()]
     .map((p) => ({ ...p, subjectNames: p.subjectNames.sort((a, b) => a.localeCompare(b, "es")) }))
     .sort((a, b) => a.start.localeCompare(b.start));
 }
 
-export function thisWeek(subjects: Subject[], today: string): { next7Days: AgendaItem[]; focus: StudyFocus[] } {
-  const inRange = (item: AgendaItem, days: number) => inWindow(item.event, today, days);
-
-  const next7Days = items(subjects)
-    .filter((i) => i.event.kind !== "clase" && inRange(i, 7))
+export function thisWeek(subjects: Subject[], todayOf: TodayOf): { next7Days: AgendaItem[]; focus: StudyFocus[] } {
+  const next7Days = subjects
+    .flatMap((s) => items([s]).filter((i) => i.event.kind !== "clase" && inWindow(i.event, todayOf(s), 7)))
     .sort(byDateThenSubject);
 
   const focus: StudyFocus[] = [];
   for (const subject of subjects) {
+    const today = todayOf(subject);
     const next = items([subject])
-      .filter((i) => EVALUATION_KINDS.includes(i.event.kind) && inRange(i, FOCUS_WINDOW_DAYS))
+      .filter((i) => EVALUATION_KINDS.includes(i.event.kind) && inWindow(i.event, today, FOCUS_WINDOW_DAYS))
       .sort(byDateThenSubject)[0];
     if (!next) continue;
-    const covered = next.event.units;
+    const covered = next.event.units ?? [];
     focus.push({
       subjectId: subject.id,
       subjectName: subject.name,
       event: next.event,
       daysLeft: Math.max(0, daysBetween(today, next.event.date as string)),
       underway: (next.event.date as string) < today,
-      units: covered === null ? [] : subject.units.filter((u) => covered.includes(u.number)),
-      unitsUnknown: covered === null,
+      units: subject.units.filter((u) => covered.includes(u.number)),
+      unitsUnknown: covered.length === 0,
     });
   }
   focus.sort((a, b) => a.daysLeft - b.daysLeft || a.subjectName.localeCompare(b.subjectName, "es"));

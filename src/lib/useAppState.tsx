@@ -21,7 +21,15 @@ function browserStorage(): Storage | null {
 
 let defaultStore: AppStore | null = null;
 function getDefaultStore(): AppStore {
-  defaultStore ??= createAppStore(browserStorage(), () => crypto.randomUUID());
+  if (!defaultStore) {
+    const store = createAppStore(browserStorage(), () => crypto.randomUUID());
+    if (typeof window !== "undefined") {
+      // Another tab saved something, or the browser brought this page back from its history.
+      window.addEventListener("storage", store.syncFromStorage);
+      window.addEventListener("pageshow", store.syncFromStorage);
+    }
+    defaultStore = store;
+  }
   return defaultStore;
 }
 

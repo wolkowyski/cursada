@@ -70,6 +70,7 @@ export function SubjectList() {
               type="number"
               min={2000}
               max={2100}
+              required
               value={year}
               onChange={(e) => setYear(e.target.value)}
             />

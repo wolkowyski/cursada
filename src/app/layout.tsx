@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   description: "Tu cuatrimestre en una sola agenda, armada a partir de los programas de tus materias.",
 };
 
-export const viewport: Viewport = { themeColor: "#1d3c8f" };
+export const viewport: Viewport = { themeColor: "#fffdf7" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
