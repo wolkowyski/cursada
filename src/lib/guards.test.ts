@@ -101,6 +101,13 @@ test("guardPending drops what already has a date, and keeps a count and an undat
   ).toEqual(kept);
 });
 
+test("guardPending drops a count once that many have a date", () => {
+  const three = [{ kind: "parcial" as const, description: "Tres parciales", count: 3 }];
+  const dated = [1, 2, 3].map((n) => event(`2026-0${n + 3}-11`, { sequence: n, title: `Parcial ${n}` }));
+  expect(guardPending(three, dated.slice(1))).toEqual(three);
+  expect(guardPending(three, dated)).toEqual([]);
+});
+
 describe("guardUnits", () => {
   const unit = (number: number) => ({ number, title: `U${number}`, topics: [], hours: null });
 

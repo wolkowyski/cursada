@@ -103,12 +103,13 @@ export function numberFromTitle(title: string): number | null {
 
 /**
  * The pass over the whole text also lists as pending what the dated lines already gave a date ("Parcial 1",
- * "2do parcial (unidades 3 y 4)", "Entrega del TP"). Those are dropped; "3 instancias" is a count and stays.
+ * "2do parcial (unidades 3 y 4)", "Entrega del TP"). Those are dropped, and so is
+ * a count ("3 instancias") once that many have a date.
  */
 export function guardPending(pending: Extraction["pending"], events: ExtractedEvent[]): Extraction["pending"] {
   const dated = events.filter((e) => e.date !== null);
   return pending.filter(({ kind, description, count }) => {
-    if (count !== null && count > 1) return true;
+    if (count !== null && count > 1) return dated.filter((e) => e.kind === kind).length < count;
     const number = numberFromTitle(description);
     const text = fold(description);
     return !dated.some(
