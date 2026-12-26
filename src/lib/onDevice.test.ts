@@ -241,6 +241,13 @@ describe("extractOnDevice", () => {
     expect(result.pending[0]?.kind).toBe("final");
   });
 
+  test("the number in the title wins over the one the model gave", async () => {
+    // Real answer: a "2do Parcial" numbered 1, which the next document would have taken for the first.
+    const fake = fakeSession([events([deviceEvent(), deviceEvent({ title: "2do Parcial", date: null })]), details()]);
+    const result = await extractOnDevice(fake.session, { kind: "text", pages: ["11/05/2026 parcial"] }, ctx);
+    expect(result.events.map((e) => e.sequence)).toEqual([1, 2]);
+  });
+
   test("when the title says what it is, the title wins over the kind the model picked", async () => {
     const fake = fakeSession([
       events([

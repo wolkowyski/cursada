@@ -87,18 +87,32 @@ export function markCallForFinals(event: ExtractedEvent, blocks: string): Extrac
   return isCall ? { ...event, kind: "otro" } : event;
 }
 
+const ORDINAL_WORDS = ["primer", "segund", "tercer", "cuart", "quint"];
+const NUMBER_IN_TITLE =
+  /(?:^|\s)(?:([1-9])\s?(?:\.?[°ºª]|er|ro|ra|do|da|to|ta)|(primer|segund|tercer|cuart|quint)[oa]?)(?![a-z])|(?:parcial|recuperatorio|\btpi?|practico|laboratorio) (?:n[°º.]* ?)?([1-9])(?!\d)/;
+
+/**
+ * The number a title gives ("2do Parcial", "Segundo parcial", "TP 3"). The small model answered 1 for a
+ * "2do Parcial", and two parciales with the same number would be taken for one. Null when it gives none.
+ */
+export function numberFromTitle(title: string): number | null {
+  const [, ordinal, word, plain] = NUMBER_IN_TITLE.exec(fold(title)) ?? [];
+  if (word) return ORDINAL_WORDS.indexOf(word) + 1;
+  return ordinal || plain ? Number(ordinal ?? plain) : null;
+}
+
 /**
  * The pass over the whole text also lists as pending what the dated lines already gave a date ("Parcial 1",
- * "Entrega del TP"). Those are dropped, matched by title or by number; "3 instancias" is a count, not a number.
+ * "2do parcial (unidades 3 y 4)", "Entrega del TP"). Those are dropped; "3 instancias" is a count and stays.
  */
 export function guardPending(pending: Extraction["pending"], events: ExtractedEvent[]): Extraction["pending"] {
   const dated = events.filter((e) => e.date !== null);
   return pending.filter(({ kind, description, count }) => {
-    const number = (count ?? 1) > 1 ? undefined : /\d+/.exec(description)?.[0];
+    if (count !== null && count > 1) return true;
+    const number = numberFromTitle(description);
+    const text = fold(description);
     return !dated.some(
-      (e) =>
-        e.kind === kind &&
-        (fold(e.title) === fold(description) || (number !== undefined && e.sequence === Number(number))),
+      (e) => fold(e.title).includes(text) || (e.kind === kind && number !== null && e.sequence === number),
     );
   });
 }

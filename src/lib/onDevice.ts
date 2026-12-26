@@ -9,6 +9,7 @@ import {
   isOrdinaryClass,
   kindFromTitle,
   markCallForFinals,
+  numberFromTitle,
   textWritesYear,
 } from "./guards";
 import { describeTerm, type ExtractContext } from "./prompt";
@@ -170,6 +171,7 @@ function toExtraction(answer: DeviceAnswer): Extraction {
     events: (answer.events ?? []).map((e) => ({
       ...e,
       kind: kindFromTitle(e.title) ?? e.kind,
+      sequence: numberFromTitle(e.title) ?? e.sequence,
       // The small model is not asked for the end of a range; guardDates reads it from the text.
       endDate: null,
       yearInferred: e.date !== null && !writesYear(e.originalText, e.date),

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { guardDates, guardPending, guardUnits } from "./guards";
+import { guardDates, guardPending, guardUnits, numberFromTitle } from "./guards";
 import type { Extraction } from "./schema";
 
 function event(date: string | null, overrides: Partial<Extraction["events"][number]> = {}) {
@@ -60,6 +60,18 @@ describe("guardDates", () => {
   });
 });
 
+test.each([
+  ["2do Parcial", 2],
+  ["1° Examen Parcial", 1],
+  ["Segundo recuperatorio", 2],
+  ["TP N° 3", 3],
+  ["Parcial 1", 1],
+  ["Recuperatorio de los parciales", null],
+  ["Entrega final 2026", null],
+])("numberFromTitle reads %s as %s", (title, number) => {
+  expect(numberFromTitle(title)).toBe(number);
+});
+
 test("guardPending drops what already has a date, and keeps a count and an undated second chance", () => {
   const events = [
     event("2026-05-11"),
@@ -82,7 +94,10 @@ test("guardPending drops what already has a date, and keeps a count and an undat
     item("recuperatorio", "Segunda instancia de recuperatorio", 1),
   ];
   expect(
-    guardPending([item("parcial", "Parcial 1"), item("entrega_tp", "Entrega del TP", 1), ...kept], events),
+    guardPending(
+      [item("parcial", "1er Parcial (unidades 1 y 2)"), item("parcial", "Entrega del TP", 1), ...kept],
+      events,
+    ),
   ).toEqual(kept);
 });
 
