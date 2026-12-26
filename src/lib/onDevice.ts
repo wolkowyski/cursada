@@ -1,9 +1,11 @@
 import { z } from "zod";
-import { findDateRanges } from "./dates";
-import { isExamPeriod } from "./examPeriod";
+import { isoOf } from "./dates";
+import { DeviceError, type LanguageModelSession } from "./deviceModel";
+import { chunkPages, cleanPage, dateBlocks, mentionsEvent, splitInHalf } from "./documentText";
+import { guardDates, guardUnits, isOrdinaryClass, kindFromTitle, markCallForFinals, textWritesYear } from "./guards";
 import { describeTerm, type ExtractContext } from "./prompt";
 import { ExtractionSchema, type Extraction } from "./schema";
-import { DeviceError, type LanguageModelSession } from "./deviceModel";
+import { fold } from "./text";
 
 /*
   Reading on the student's own computer with the model Chrome ships (Gemini Nano, through the
@@ -13,14 +15,11 @@ import { DeviceError, type LanguageModelSession } from "./deviceModel";
   where it slips: it loses the evaluations inside a long schedule table, invents units and topics,
   sometimes ignores the JSON schema, and now and then never stops writing. So the work is split
   into small, guarded steps:
-  1. Plain code finds every line with a date (`dateBlocks`). The model only labels those lines.
+  1. Plain code finds every line with a date (documentText.ts). The model only labels those lines.
   2. A second pass reads the whole text for units, undated evaluations and passing rules.
   3. Both use small schemas with bounded numbers, every answer is validated and has a time limit,
-     and dates, units and topics the text never wrote are dropped.
+     and dates, units and topics the text never wrote are dropped (guards.ts).
 */
-
-// Re-exported so the reader and its tests have one entry point; the UI imports deviceModel directly.
-export * from "./deviceModel";
 
 export type DeviceInput = { kind: "text"; pages: string[] } | { kind: "images"; images: Blob[] };
 
@@ -69,15 +68,9 @@ function toKind(raw: string): DeviceKind {
 
 /** A real calendar date as YYYY-MM-DD, or null. */
 function toIsoDate(raw: string | null): string | null {
-  const text = raw?.trim() ?? "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
-  const [year, month, day] = text.split("-").map(Number) as [number, number, number];
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  return parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day ? text : null;
+  const [, year, month, day] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw?.trim() ?? "") ?? [];
+  return day ? isoOf(Number(year), Number(month), Number(day)) : null;
 }
-
-/** pdf.js pads table cells with runs of spaces; the model writes them back one token at a time. */
-const collapseSpaces = (text: string) => text.replace(/[ \t ]+/g, " ");
 
 const DeviceAllSchema = DeviceEventsSchema.extend(DeviceDetailsSchema.shape);
 
@@ -129,227 +122,6 @@ function partBudget(contextWindow: number | undefined): number {
   return Math.max(MIN_PART_CHARS, Math.floor((contextWindow - RESERVED_TOKENS) * CHARS_PER_TOKEN));
 }
 
-/** Groups pages into parts of at most `maxChars`, cutting a page only when it alone is too long. */
-export function chunkPages(pages: string[], maxChars: number): string[] {
-  const parts: string[] = [];
-  let current = "";
-  for (const page of pages.map((p) => p.trim()).filter(Boolean)) {
-    for (let start = 0; start < page.length; start += maxChars) {
-      const piece = page.slice(start, start + maxChars);
-      if (current && current.length + 2 + piece.length > maxChars) {
-        parts.push(current);
-        current = "";
-      }
-      current = current ? `${current}\n\n${piece}` : piece;
-    }
-  }
-  if (current) parts.push(current);
-  return parts;
-}
-
-function splitInHalf(text: string): [string, string] {
-  const middle = Math.floor(text.length / 2);
-  const cut = text.lastIndexOf("\n", middle) > middle / 2 ? text.lastIndexOf("\n", middle) : middle;
-  return [text.slice(0, cut), text.slice(cut)];
-}
-
-const MONTHS = [
-  "enero",
-  "febrero",
-  "marzo",
-  "abril",
-  "mayo",
-  "junio",
-  "julio",
-  "agosto",
-  "septiembre",
-  "octubre",
-  "noviembre",
-  "diciembre",
-];
-
-// "11/05", "13 /03 / 2026" or "3 de junio". Only slashes: "Aula 2.1" and "RA 1-2" are not dates.
-const ANY_DATE = new RegExp(
-  `(?<![\\d/])(?:[12]\\d|3[01]|0?[1-9])\\s*/\\s*(?:1[0-2]|0?[1-9])(?![\\d])|(?<!\\d)(?:[12]\\d|3[01]|0?[1-9])\\s+de\\s+(?:${MONTHS.join("|")}|setiembre)`,
-  "i",
-);
-// A line ending like "Viernes 23/10 -" goes on with the next date: it is one range.
-const RANGE_CONTINUES = /(?:[-–]|\b(?:al|a|y|hasta))\s*$/i;
-const LINES_AFTER_DATE = 6;
-const MAX_BLOCK_CHARS = 300;
-
-/**
- * Every line of the document that has a date, with the lines under it (schedule tables put the
- * date first and what happens that day in the next cells). Plain code, no model.
- */
-export function dateBlocks(pages: string[]): string[] {
-  const lines = pages
-    .join("\n")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const blocks: string[] = [];
-  let i = 0;
-  while (i < lines.length) {
-    if (!ANY_DATE.test(lines[i] as string)) {
-      i++;
-      continue;
-    }
-    const block = [lines[i] as string];
-    i++;
-    while (i < lines.length && ANY_DATE.test(lines[i] as string) && RANGE_CONTINUES.test(block.at(-1) as string)) {
-      block.push(lines[i] as string);
-      i++;
-    }
-    for (let taken = 0; taken < LINES_AFTER_DATE && i < lines.length && !ANY_DATE.test(lines[i] as string); taken++) {
-      block.push(lines[i] as string);
-      i++;
-    }
-    blocks.push(block.join(" ").slice(0, MAX_BLOCK_CHARS));
-  }
-  return blocks;
-}
-
-function textWritesDate(source: string, iso: string): boolean {
-  const [, month, day] = iso.split("-").map(Number);
-  if (!month || !day) return false;
-  const numeric = new RegExp(`(?<!\\d)0?${day}\\s*[/.-]\\s*0?${month}(?!\\d)`);
-  const named = new RegExp(`(?<!\\d)0?${day}\\s+de\\s+${MONTHS[month - 1]}`, "i");
-  return numeric.test(source) || named.test(source);
-}
-
-/**
- * Never invent dates: a date whose day and month do not appear in the text goes back to "no date
- * yet". A date inside a range the text writes ("08 al 12/09") becomes that range, read by code:
- * the first day is never written as DD/MM there, and the model is not asked for the last one.
- */
-export function guardDates(extraction: Extraction, source: string, termYear?: number): Extraction {
-  return {
-    ...extraction,
-    events: extraction.events.map((event) => {
-      if (event.date === null) return event;
-      const date = event.date;
-      const year = termYear ?? Number(date.slice(0, 4));
-      // The range is looked up on the same day and month in the term's year: the model's year may be off.
-      const sameDay = `${year}${date.slice(4)}`;
-      // A day inside the range that another line writes on its own ("Jueves 10/09 Entrega") is that day.
-      const range = findDateRanges(source, year).find(
-        (r) =>
-          sameDay >= r.start &&
-          sameDay <= r.end &&
-          (sameDay === r.start || sameDay === r.end || !textWritesDate(source, sameDay)),
-      );
-      if (range) {
-        const yearInferred =
-          !range.text.includes(range.start.slice(0, 4)) && !range.text.includes(`/${range.start.slice(2, 4)}`);
-        return { ...event, date: range.start, endDate: range.end, yearInferred };
-      }
-      if (!textWritesDate(source, date)) return { ...event, date: null, endDate: null, yearInferred: false };
-      return termYear === undefined ? event : fixYear(event, source, termYear);
-    }),
-  };
-}
-
-function textWritesYear(source: string, iso: string): boolean {
-  const [year, month, day] = iso.split("-").map(Number);
-  if (!year || !month || !day) return false;
-  const years = `(?:${year}|${String(year).slice(2)})`;
-  const numeric = new RegExp(`(?<!\\d)0?${day}\\s*/\\s*0?${month}\\s*/\\s*${years}(?!\\d)`);
-  const named = new RegExp(`(?<!\\d)0?${day}\\s+de\\s+${MONTHS[month - 1]}(?:\\s+de)?\\s+${year}`, "i");
-  return numeric.test(source) || named.test(source);
-}
-
-/**
- * The small model sometimes guesses a year the text never wrote ("Viernes 23/10" became 2020). An
- * unwritten year that is neither the term's nor the next one goes back to the term's, marked as assumed.
- */
-function fixYear(event: Extraction["events"][number], source: string, termYear: number) {
-  const date = event.date as string;
-  const year = Number(date.slice(0, 4));
-  if (year === termYear || year === termYear + 1 || textWritesYear(source, date)) return event;
-  return { ...event, date: `${termYear}${date.slice(4)}`, yearInferred: true };
-}
-
-// Dated lines worth sending to the model. Everything else in a schedule is an ordinary class or a
-// staff meeting, and leaving it out keeps the list short enough for the model to get it right.
-const EVENT_WORDS =
-  /parcial|recuperatorio|examen|examenes|final|entrega|\b(?:tps?|tpi|t\.\s?p\.?|t\.\s?f\.?)(?![a-z])|trabajo practico|trabajo final|laboratorio|coloquio|defensa|evaluacion|feriado|asueto|receso|sin clases?|no hay clases?|mesa/;
-
-const mentionsEvent = (block: string) => EVENT_WORDS.test(fold(block));
-
-// An answer that is just "Clase" or "Clase 12" is an ordinary class, which this path leaves out.
-const isOrdinaryClass = (event: Extraction["events"][number]) => /^clases?(?: \d+)?$/.test(fold(event.title));
-
-const fold = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-
-const ROMAN = ["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv"];
-
-function textNamesUnit(source: string, number: number): boolean {
-  const names = [String(number), ROMAN[number]].filter(Boolean).join("|");
-  // "Unidad 3", "UNIDAD N° III", "Unidad Temática I" (how the SO plan lists them), "Unidad didáctica 2".
-  return new RegExp(
-    `unidad(?:es)?\\s*(?:(?:tem[aá]tica|did[aá]ctica)\\s+)?(?:n\\s*[°º.]?\\s*)?(?:${names})(?![\\w])`,
-    "i",
-  ).test(source);
-}
-
-// A unit heading: "Unidad Temática II – Administración de memoria", "UNIDAD 3: Procesos". In a
-// schedule it can follow the date on the same line ("Martes 11/08 Unidad I: Introducción").
-const UNIT_HEADING =
-  /(?<![\p{L}])unidad\s*(?:(?:tem[aá]tica|did[aá]ctica)\s+)?(?:n\s*[°º.]?\s*)?([ivx]+|\d{1,2})\s*[-–:.]\s*([^\n]*)/giu;
-
-type UnitSection = { number: number; title: string; text: string };
-
-/** Each unit the text writes a heading for, with its title and the text under its headings. */
-function unitSections(source: string): UnitSection[] {
-  const matches = [...source.matchAll(UNIT_HEADING)];
-  const sections: UnitSection[] = [];
-  matches.forEach((match, i) => {
-    const written = (match[1] as string).toLowerCase();
-    const number = /^\d+$/.test(written) ? Number(written) : ROMAN.indexOf(written);
-    if (number <= 0) return;
-    const text = fold(source.slice(match.index, matches[i + 1]?.index ?? source.length));
-    const same = sections.find((s) => s.number === number);
-    if (same) same.text += ` ${text}`;
-    else sections.push({ number, title: (match[2] as string).trim(), text });
-  });
-  return sections;
-}
-
-/**
- * The small model can copy a unit right but number it wrong (the SO plan came back as units 10 to
- * 17, then 20 to 26, all titled "Planificación Anual"). A unit whose number the text never names
- * takes the number and title of the heading whose text holds most of its topics.
- */
-function renumberUnits(units: Extraction["units"], source: string): Extraction["units"] {
-  const sections = unitSections(source);
-  return units.map((unit) => {
-    if (textNamesUnit(source, unit.number)) return unit;
-    const topics = unit.topics.map(fold).filter(Boolean);
-    let best: UnitSection | null = null;
-    let bestScore = 0;
-    for (const section of sections) {
-      const score = topics.filter((topic) => section.text.includes(topic)).length;
-      if (score > bestScore) [best, bestScore] = [section, score];
-    }
-    return best ? { ...unit, number: best.number, title: best.title } : unit;
-  });
-}
-
-/** Drops units the text never names ("Unidad 3", "UNIDAD III") and topics it never writes. */
-export function guardUnits(units: Extraction["units"], source: string): Extraction["units"] {
-  const text = fold(source);
-  return renumberUnits(units, source)
-    .filter((unit) => textNamesUnit(source, unit.number))
-    .map((unit) => ({ ...unit, topics: unit.topics.filter((topic) => fold(topic) && text.includes(fold(topic))) }));
-}
-
 /** Joins the answers for each part of a document into one, keeping the first of any repeat. */
 export function mergeExtractions(parts: Extraction[]): Extraction {
   const merged: Extraction = { subjectName: null, units: [], events: [], pending: [], passingRules: [] };
@@ -380,33 +152,7 @@ type DeviceAnswer = {
   passingRules?: string[];
 };
 
-/**
- * The kind a title names outright ("1er Parcial Globalizador", "Coloquios TPI"). The small model
- * often picks a wrong kind for a title it copied right, so a clear title wins. Null when unclear.
- */
-function kindFromTitle(title: string): DeviceKind | null {
-  const text = fold(title);
-  if (text.includes("recuperatorio")) return "recuperatorio";
-  // A call for finals is a period of the faculty, not an evaluation of this course.
-  if (isExamPeriod(title)) return "otro";
-  if (text.includes("laboratorio")) return "laboratorio";
-  if (text.includes("parcial") && !text.includes("entrega parcial")) return "parcial";
-  if (/coloquio|defensa|entrega|\btpi?\b|trabajo (?:practico|final)/.test(text)) return "entrega_tp";
-  if (/feriado|asueto|receso|sin clases?/.test(text)) return "feriado";
-  return null;
-}
-
-/**
- * "Martes 20/10 – Exámenes 5to Llamado" came back as a final titled "Exámenes": the title lost the
- * call, but the dated line it came from still has it. Only a "final" is checked, so a parcial that
- * shares a block with other text keeps its kind.
- */
-function markCallForFinals(event: Extraction["events"][number], blocks: string): Extraction["events"][number] {
-  if (event.kind !== "final" || event.date === null) return event;
-  const date = event.date;
-  const line = blocks.split("\n").find((block) => textWritesDate(block, date) && isExamPeriod(block));
-  return line ? { ...event, kind: "otro" } : event;
-}
+const writesYear = (text: string, date: string) => text.includes(date.slice(0, 4)) || textWritesYear(text, date);
 
 /** The small model's answer in the shape the rest of the app uses. */
 function toExtraction(answer: DeviceAnswer): Extraction {
@@ -418,21 +164,13 @@ function toExtraction(answer: DeviceAnswer): Extraction {
       kind: kindFromTitle(e.title) ?? e.kind,
       // The small model is not asked for the end of a range; guardDates reads it from the text.
       endDate: null,
-      yearInferred: e.date !== null && !e.originalText.includes(e.date.slice(0, 4)) && !writesShortYear(e),
+      yearInferred: e.date !== null && !writesYear(e.originalText, e.date),
       modality: null,
       page: null,
     })),
     pending: answer.pending ?? [],
     passingRules: answer.passingRules ?? [],
   });
-}
-
-// "26/02/27": the year written with two digits right after the month.
-function writesShortYear(event: { date: string | null; originalText: string }): boolean {
-  if (!event.date) return false;
-  return new RegExp(`/\\s*0?${Number(event.date.slice(5, 7))}\\s*/\\s*${event.date.slice(2, 4)}(?!\\d)`).test(
-    event.originalText,
-  );
 }
 
 // DOMException is not an Error subclass everywhere, so check the name only.
@@ -483,34 +221,48 @@ export type DeviceProgress = { part: number; parts: number };
 export type DeviceOptions = { timeoutMs?: number };
 
 type Task = { pass: "events" | "details"; text: string };
+type Reader = { session: LanguageModelSession; ctx: ExtractContext; timeoutMs: number };
+
+/** Photos go in one message, with everything asked at once: there is no text to split or to check against. */
+async function readImages({ session, ctx, timeoutMs }: Reader, images: Blob[]): Promise<Extraction> {
+  const instructions = `Te paso fotos de un documento de cátedra de una universidad argentina.\n${EVENTS_RULES}\n${DETAILS_RULES}\n${contextLine(ctx)}`;
+  const message = {
+    role: "user",
+    content: [...images.map((image) => ({ type: "image", value: image })), { type: "text", value: instructions }],
+  };
+  try {
+    return toExtraction(await askOnce(session, [message], DeviceAllSchema, timeoutMs));
+  } catch (error) {
+    throw isQuotaError(error) ? new DeviceError("too_large") : error;
+  }
+}
+
+async function readPart({ session, ctx, timeoutMs }: Reader, { pass, text }: Task): Promise<Extraction> {
+  if (pass === "details") {
+    const prompt = `${DEVICE_INSTRUCTIONS.details}\n${contextLine(ctx)}\n\nTexto:\n${text}`;
+    const answer = toExtraction(await askOnce(session, prompt, DeviceDetailsSchema, timeoutMs));
+    return { ...answer, units: guardUnits(answer.units, text) };
+  }
+  const prompt = `${DEVICE_INSTRUCTIONS.events}\n${contextLine(ctx)}\n\nLíneas:\n${text}`;
+  const answer = toExtraction(await askOnce(session, prompt, DeviceEventsSchema, timeoutMs));
+  const events = guardDates(answer.events, text, ctx.term.year).filter((e) => !isOrdinaryClass(e));
+  return { ...answer, events: events.map((e) => markCallForFinals(e, text)) };
+}
 
 export async function extractOnDevice(
   session: LanguageModelSession,
   input: DeviceInput,
   ctx: ExtractContext,
   onProgress?: (progress: DeviceProgress) => void,
-  options: DeviceOptions = {},
+  { timeoutMs = DEFAULT_TIMEOUT_MS }: DeviceOptions = {},
 ): Promise<Extraction> {
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-
+  const reader = { session, ctx, timeoutMs };
   if (input.kind === "images") {
     onProgress?.({ part: 1, parts: 1 });
-    const instructions = `Te paso fotos de un documento de cátedra de una universidad argentina.\n${EVENTS_RULES}\n${DETAILS_RULES}\n${contextLine(ctx)}`;
-    const message = {
-      role: "user",
-      content: [
-        ...input.images.map((image) => ({ type: "image", value: image })),
-        { type: "text", value: instructions },
-      ],
-    };
-    try {
-      return toExtraction(await askOnce(session, [message], DeviceAllSchema, timeoutMs));
-    } catch (error) {
-      throw isQuotaError(error) ? new DeviceError("too_large") : error;
-    }
+    return readImages(reader, input.images);
   }
 
-  const pages = input.pages.map(collapseSpaces);
+  const pages = input.pages.map(cleanPage);
   const detailParts = chunkPages(pages, partBudget(session.contextWindow));
   if (detailParts.length === 0) throw new DeviceError("no_text");
   const eventParts = chunkPages(dateBlocks(pages).filter(mentionsEvent), EVENT_PART_CHARS);
@@ -520,39 +272,20 @@ export async function extractOnDevice(
   ];
 
   const answers: Extraction[] = [];
-  let total = queue.length;
-  let done = 0;
   let failed = 0;
-  while (queue.length > 0) {
-    const task = queue.shift() as Task;
-    onProgress?.({ part: done + 1, parts: total });
+  for (let task = queue.shift(); task; task = queue.shift()) {
+    const done = answers.length + failed;
+    onProgress?.({ part: done + 1, parts: done + 1 + queue.length });
     try {
-      if (task.pass === "events") {
-        const prompt = `${DEVICE_INSTRUCTIONS.events}\n${contextLine(ctx)}\n\nLíneas:\n${task.text}`;
-        const answer = toExtraction(await askOnce(session, prompt, DeviceEventsSchema, timeoutMs));
-        const guarded = guardDates(answer, task.text, ctx.term.year);
-        const kept = guarded.events.filter((e) => !isOrdinaryClass(e));
-        answers.push({ ...guarded, events: kept.map((e) => markCallForFinals(e, task.text)) });
-      } else {
-        const prompt = `${DEVICE_INSTRUCTIONS.details}\n${contextLine(ctx)}\n\nTexto:\n${task.text}`;
-        const answer = toExtraction(await askOnce(session, prompt, DeviceDetailsSchema, timeoutMs));
-        answers.push({ ...answer, units: guardUnits(answer.units, task.text) });
-      }
-      done++;
+      answers.push(await readPart(reader, task));
     } catch (error) {
       // One part the model cannot read should not throw away what the other parts found.
-      if (error instanceof DeviceError && error.code === "unreadable") {
-        failed++;
-        done++;
-        continue;
-      }
-      if (!isQuotaError(error)) throw error;
-      if (task.text.length < SMALLEST_SPLIT) throw new DeviceError("too_large");
-      const [first, second] = splitInHalf(task.text);
-      queue.unshift({ pass: task.pass, text: first }, { pass: task.pass, text: second });
-      total++;
+      if (error instanceof DeviceError && error.code === "unreadable") failed++;
+      else if (!isQuotaError(error)) throw error;
+      else if (task.text.length < SMALLEST_SPLIT) throw new DeviceError("too_large");
+      else queue.unshift(...splitInHalf(task.text).map((text) => ({ pass: task.pass, text })));
     }
   }
-  if (answers.length === 0 && failed > 0) throw new DeviceError("unreadable");
+  if (answers.length === 0) throw new DeviceError("unreadable");
   return mergeExtractions(answers);
 }
