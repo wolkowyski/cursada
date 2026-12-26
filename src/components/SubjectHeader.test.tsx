@@ -10,7 +10,8 @@ test("shows the subject, its term, its documents and how to pass", () => {
         id: "d1",
         fileName: "planificacion.pdf",
         kind: "pdf",
-        addedAt: "2026-03-10T12:00:00Z",
+        // Late at night in Argentina it is already the next day in UTC.
+        addedAt: new Date(2026, 2, 10, 23, 30).toISOString(),
         summary: "6 unidades, 9 eventos",
       },
     ],
@@ -20,7 +21,7 @@ test("shows the subject, its term, its documents and how to pass", () => {
   expect(screen.getByRole("heading", { level: 1, name: "Bases de Datos" })).toBeInTheDocument();
   expect(screen.getByText("1.er cuatrimestre 2026")).toBeInTheDocument();
   expect(screen.getByRole("list", { name: "Documentos leídos" })).toHaveTextContent(
-    "planificacion.pdf: 6 unidades, 9 eventos",
+    "planificacion.pdf: 6 unidades, 9 eventos (sumado el mar 10/03)",
   );
   expect(screen.getByRole("list", { name: "Para aprobar" })).toHaveTextContent("75% de asistencia");
 });

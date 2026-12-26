@@ -59,7 +59,7 @@ const sistemas = subject("so", "Sistemas Operativos", [
 
 describe("thisWeek", () => {
   test("the next evaluation within 21 days, with its units and topics", () => {
-    const { focus } = thisWeek([basesDeDatos], today);
+    const { focus } = thisWeek([basesDeDatos], () => today);
     expect(focus).toHaveLength(1);
     expect(focus[0]).toMatchObject({ subjectName: "Bases de Datos", daysLeft: 7, unitsUnknown: false });
     expect(focus[0]?.event.id).toBe("p1");
@@ -67,24 +67,34 @@ describe("thisWeek", () => {
   });
 
   test("an evaluation without units says they are unknown", () => {
-    const { focus } = thisWeek([sistemas], today);
+    const { focus } = thisWeek([sistemas], () => today);
     expect(focus[0]).toMatchObject({ unitsUnknown: true, units: [] });
+    const emptyList = subject("x", "X", [event("p", { date: "2026-05-11", units: [] })]);
+    expect(thisWeek([emptyList], () => today).focus[0]?.unitsUnknown).toBe(true);
     expect(focus[0]?.event.id).toBe("tp");
   });
 
+  test("each subject is seen from its own day", () => {
+    const { focus } = thisWeek([basesDeDatos, sistemas], (s) => (s.id === "bd" ? "2026-06-20" : today));
+    expect(focus.map((f) => [f.event.id, f.daysLeft])).toEqual([
+      ["tp", 4],
+      ["p2", 5],
+    ]);
+  });
+
   test("holidays never become a study focus, but they show in the next seven days", () => {
-    const { focus, next7Days } = thisWeek([sistemas], today);
+    const { focus, next7Days } = thisWeek([sistemas], () => today);
     expect(focus.map((f) => f.event.kind)).not.toContain("feriado");
     expect(next7Days.map((i) => i.event.id)).toEqual(["fer", "tp"]);
   });
 
   test("the next seven days leave classes out", () => {
-    const { next7Days } = thisWeek([basesDeDatos], today);
+    const { next7Days } = thisWeek([basesDeDatos], () => today);
     expect(next7Days.map((i) => i.event.id)).toEqual([]);
   });
 
   test("nothing within 21 days means no focus", () => {
-    const { focus } = thisWeek([basesDeDatos], "2026-05-12");
+    const { focus } = thisWeek([basesDeDatos], () => "2026-05-12");
     expect(focus).toEqual([]);
   });
 });
@@ -95,17 +105,17 @@ describe("a range", () => {
   ]);
 
   test("stays in the next seven days and the study focus until its last day, as under way", () => {
-    const { next7Days, focus } = thisWeek([examWeek], "2026-09-10");
+    const { next7Days, focus } = thisWeek([examWeek], () => "2026-09-10");
     expect(next7Days.map((i) => i.event.id)).toEqual(["wk"]);
     expect(focus[0]).toMatchObject({ daysLeft: 0, underway: true });
   });
 
   test("is not under way before it starts", () => {
-    expect(thisWeek([examWeek], "2026-09-05").focus[0]).toMatchObject({ daysLeft: 3, underway: false });
+    expect(thisWeek([examWeek], () => "2026-09-05").focus[0]).toMatchObject({ daysLeft: 3, underway: false });
   });
 
   test("leaves the next seven days once it is over", () => {
-    expect(thisWeek([examWeek], "2026-09-13").next7Days).toEqual([]);
+    expect(thisWeek([examWeek], () => "2026-09-13").next7Days).toEqual([]);
   });
 
   test("shows once in the agenda, in the week it starts", () => {
@@ -128,7 +138,7 @@ describe("examPeriods", () => {
   test("lists a call for finals in the next three weeks once, with every subject that names it", () => {
     const so = subject("so", "Sistemas Operativos", [call("a")]);
     const bd = subject("bd", "Bases de Datos", [call("b", { title: "Mesa de exámenes" })]);
-    expect(examPeriods([so, bd], "2026-08-25")).toEqual([
+    expect(examPeriods([so, bd], () => "2026-08-25")).toEqual([
       {
         start: "2026-09-08",
         end: "2026-09-12",
@@ -140,13 +150,13 @@ describe("examPeriods", () => {
 
   test("is under way from its first day to its last", () => {
     const so = subject("so", "Sistemas Operativos", [call("a")]);
-    expect(examPeriods([so], "2026-09-10")[0]).toMatchObject({ underway: true });
-    expect(examPeriods([so], "2026-09-13")).toEqual([]);
+    expect(examPeriods([so], () => "2026-09-10")[0]).toMatchObject({ underway: true });
+    expect(examPeriods([so], () => "2026-09-13")).toEqual([]);
   });
 
   test("ignores a call more than three weeks away", () => {
     const so = subject("so", "Sistemas Operativos", [call("a")]);
-    expect(examPeriods([so], "2026-08-10")).toEqual([]);
+    expect(examPeriods([so], () => "2026-08-10")).toEqual([]);
   });
 
   test("reads the title, whatever kind the event has, and leaves a course's own final alone", () => {
@@ -154,7 +164,7 @@ describe("examPeriods", () => {
       call("a", { kind: "final", date: "2026-10-20", endDate: null }),
       event("f", { kind: "final", title: "Examen final", sequence: null, date: "2026-10-22" }),
     ]);
-    expect(examPeriods([so], "2026-10-10")).toEqual([
+    expect(examPeriods([so], () => "2026-10-10")).toEqual([
       { start: "2026-10-20", end: null, underway: false, subjectNames: ["Sistemas Operativos"] },
     ]);
   });
