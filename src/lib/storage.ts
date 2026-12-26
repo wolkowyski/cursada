@@ -1,13 +1,15 @@
-import { mergeExtraction, resolveConflict, updateEvent } from "./merge";
+import { mergeExtraction, resolveConflict, updateEvent, type EventPatch } from "./merge";
 import { AppStateSchema, type AppState, type Extraction, type SourceDoc, type Subject, type Term } from "./schema";
 
 /*
   Everything the student loads lives in localStorage under one versioned key. A storage that is
   missing, full or holding something unreadable must never cost the student their data: the app
-  keeps working in memory, says so, and copies unreadable data aside instead of deleting it.
+  keeps working in memory, says so, and copies unreadable data aside instead of deleting it. The
+  same goes for two tabs: each change starts from what is saved, not from what the tab last saw.
 */
 
 export const STORAGE_KEY = "cursada:v1";
+const CORRUPT_PREFIX = "cursada:corrupt:";
 export type StorageWarning = "unavailable" | "corrupt" | "save_failed" | null;
 
 const emptyState = (): AppState => ({ version: 1, subjects: [] });
@@ -32,11 +34,18 @@ export function loadState(
     // Not JSON: handled below like data that fails the schema.
   }
   try {
-    storage.setItem(`cursada:corrupt:${now()}`, raw);
+    if (!hasCopy(storage, raw)) storage.setItem(`${CORRUPT_PREFIX}${now()}`, raw);
   } catch {
     // Nowhere to keep it; the original key is left untouched until the next successful save.
   }
   return { state: emptyState(), warning: "corrupt" };
+}
+
+/** Reloading the page with the same unreadable data must not fill the storage with copies of it. */
+function hasCopy(storage: Storage, raw: string): boolean {
+  return Array.from({ length: storage.length }, (_, i) => storage.key(i)).some(
+    (key) => key?.startsWith(CORRUPT_PREFIX) && storage.getItem(key) === raw,
+  );
 }
 
 export function saveState(storage: Storage | null, state: AppState): boolean {
@@ -73,30 +82,46 @@ export function summarize(extraction: Extraction): string {
 }
 
 export type AppSnapshot = { state: AppState; warning: StorageWarning };
-type EventPatch = Parameters<typeof updateEvent>[2];
+
+/** What the store needs to know about a document. `isSample` marks the stored example answer. */
+type ReadFile = Pick<SourceDoc, "fileName" | "kind"> & { isSample?: boolean };
 
 export function createAppStore(storage: Storage | null, newId: () => string, now: () => Date = () => new Date()) {
   let snapshot: AppSnapshot = loadState(storage);
+  let saved = savedText();
   const listeners = new Set<() => void>();
 
-  const commit = (state: AppState) => {
-    const saved = saveState(storage, state);
-    const warning = saved
-      ? snapshot.warning === "save_failed"
-        ? null
-        : snapshot.warning
-      : storage
-        ? "save_failed"
-        : "unavailable";
-    snapshot = { state, warning };
+  function savedText(): string | null {
+    try {
+      return storage?.getItem(STORAGE_KEY) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  function publish(next: AppSnapshot) {
+    snapshot = next;
     listeners.forEach((listener) => listener());
-  };
+  }
+
+  /** Takes in what another tab saved. What this tab could not save stays: it is nowhere else. */
+  function syncFromStorage() {
+    const text = savedText();
+    if (text === saved || snapshot.warning === "save_failed") return;
+    saved = text;
+    publish(loadState(storage));
+  }
+
+  function commit(change: (state: AppState) => AppState) {
+    syncFromStorage();
+    const state = change(snapshot.state);
+    if (!saveState(storage, state)) return publish({ state, warning: storage ? "save_failed" : "unavailable" });
+    saved = savedText();
+    publish({ state, warning: snapshot.warning === "save_failed" ? null : snapshot.warning });
+  }
 
   const updateSubject = (subjectId: string, change: (subject: Subject) => Subject) =>
-    commit({
-      ...snapshot.state,
-      subjects: snapshot.state.subjects.map((s) => (s.id === subjectId ? change(s) : s)),
-    });
+    commit((state) => ({ ...state, subjects: state.subjects.map((s) => (s.id === subjectId ? change(s) : s)) }));
 
   return {
     subscribe(listener: () => void) {
@@ -104,6 +129,7 @@ export function createAppStore(storage: Storage | null, newId: () => string, now
       return () => listeners.delete(listener);
     },
     getSnapshot: () => snapshot,
+    syncFromStorage,
 
     createSubject(name: string, term: Term): string {
       const id = newId();
@@ -119,14 +145,16 @@ export function createAppStore(storage: Storage | null, newId: () => string, now
         passingRules: [],
         isExample: false,
       };
-      commit({ ...snapshot.state, subjects: [...snapshot.state.subjects, subject] });
+      commit((state) => ({ ...state, subjects: [...state.subjects, subject] }));
       return id;
     },
     deleteSubject(subjectId: string) {
-      commit({ ...snapshot.state, subjects: snapshot.state.subjects.filter((s) => s.id !== subjectId) });
+      commit((state) => ({ ...state, subjects: state.subjects.filter((s) => s.id !== subjectId) }));
     },
-    addExtraction(subjectId: string, extraction: Extraction, file: Pick<SourceDoc, "fileName" | "kind">) {
-      const doc: SourceDoc = { id: newId(), ...file, addedAt: now().toISOString(), summary: summarize(extraction) };
+    addExtraction(subjectId: string, extraction: Extraction, { isSample, ...file }: ReadFile) {
+      const found = summarize(extraction);
+      const summary = isSample ? `respuesta de ejemplo, no sale de este documento (${found})` : found;
+      const doc: SourceDoc = { id: newId(), ...file, addedAt: now().toISOString(), summary };
       updateSubject(subjectId, (s) => mergeExtraction(s, extraction, doc, newId));
     },
     updateEvent(subjectId: string, eventId: string, patch: EventPatch) {
@@ -137,11 +165,10 @@ export function createAppStore(storage: Storage | null, newId: () => string, now
     },
     /** Replaces any previously loaded examples; the student's own subjects stay. */
     loadExamples(examples: Subject[]) {
-      const own = snapshot.state.subjects.filter((s) => !s.isExample);
-      commit({ ...snapshot.state, subjects: [...own, ...examples] });
+      commit((state) => ({ ...state, subjects: [...state.subjects.filter((s) => !s.isExample), ...examples] }));
     },
     replaceState(state: AppState) {
-      commit(state);
+      commit(() => state);
     },
   };
 }
