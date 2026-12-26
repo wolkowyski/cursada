@@ -1,5 +1,6 @@
 import { EXAMPLES } from "@/examples";
 import type { Extraction, Subject } from "@/lib/schema";
+import { fold } from "@/lib/text";
 
 /*
   Without ANTHROPIC_API_KEY (a fresh clone, CI, the e2e tests) the endpoint answers with one of the
@@ -29,12 +30,6 @@ export function subjectToExtraction(subject: Subject): Extraction {
     passingRules: subject.passingRules,
   };
 }
-
-const fold = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
 
 /** Picks the example by its document's file name or by subject name; Bases de Datos otherwise. */
 export function fixtureFor(fileNameOrSubject: string): Extraction {

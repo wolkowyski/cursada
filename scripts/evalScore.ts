@@ -1,4 +1,5 @@
 import type { Extraction, Subject } from "@/lib/schema";
+import { fold } from "@/lib/text";
 
 export type Score = {
   /** Events in the expected answer that have a date. */
@@ -47,13 +48,6 @@ export function upsertSection(current: string, model: string, section: string): 
   const pattern = new RegExp(`${escapeRegExp(start)}[\\s\\S]*?${escapeRegExp(end)}`);
   return pattern.test(current) ? current.replace(pattern, () => block) : `${current.trimEnd()}\n\n${block}\n`;
 }
-
-const fold = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .trim();
 
 /**
  * The subject a Cursada backup holds for one of the examples: same name, accents and case aside.
